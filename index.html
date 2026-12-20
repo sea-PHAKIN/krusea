@@ -1,0 +1,1857 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ExamGuard — ระบบคุมสอบ Google Form</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --primary: #4F46E5; --primary-hover: #4338CA; --primary-soft: #EEF2FF;
+      --emerald: #059669; --emerald-soft: #ECFDF5;
+      --teal: #0D9488; --teal-soft: #F0FDFA;
+      --amber: #D97706; --amber-soft: #FFFBEB;
+      --danger: #DC2626; --danger-soft: #FEF2F2;
+      --bg: #F1F5F9; --border: #E2E8F0; --border-strong: #CBD5E1;
+      --text: #0F172A; --text-secondary: #475569; --text-muted: #64748B;
+      --shadow-sm: 0 1px 2px rgba(15,23,42,.05);
+      --shadow-md: 0 4px 12px rgba(15,23,42,.08);
+      --shadow-modal: 0 24px 50px rgba(15,23,42,.25);
+      --radius-md: 12px; --radius-lg: 16px; --radius-xl: 20px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      height: 100%;
+      font-family: 'Noto Sans Thai', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--bg); color: var(--text); font-size: 14px; line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+    button, input, select, textarea { font-family: inherit; font-size: inherit; }
+    .hidden { display: none !important; }
+
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      padding: 9px 16px; border-radius: 10px; border: 1px solid transparent;
+      font-weight: 600; font-size: 13.5px; cursor: pointer; transition: all .15s ease;
+      white-space: nowrap; text-decoration: none;
+    }
+    .btn:disabled { opacity: .6; cursor: not-allowed; }
+    .btn-primary { background: var(--primary); color: #fff; box-shadow: 0 1px 2px rgba(79,70,229,.25); }
+    .btn-primary:hover:not(:disabled) { background: var(--primary-hover); }
+    .btn-secondary { background: #fff; color: var(--text-secondary); border-color: var(--border-strong); }
+    .btn-secondary:hover:not(:disabled) { background: #F8FAFC; color: var(--text); }
+    .btn-teal { background: var(--teal-soft); color: var(--teal); border-color: #99F6E4; }
+    .btn-teal:hover:not(:disabled) { background: #CCFBF1; }
+    .btn-amber { background: var(--amber-soft); color: var(--amber); border-color: #FDE68A; }
+    .btn-amber:hover:not(:disabled) { background: #FEF3C7; }
+    .btn-danger-soft { background: var(--danger-soft); color: var(--danger); border-color: #FECACA; }
+    .btn-danger-soft:hover:not(:disabled) { background: #FEE2E2; }
+    .btn-danger { background: var(--danger); color: #fff; }
+    .btn-danger:hover:not(:disabled) { background: #B91C1C; }
+    .btn-emerald { background: var(--emerald); color: #fff; }
+    .btn-emerald:hover:not(:disabled) { background: #047857; }
+    .btn-sm { padding: 6px 11px; font-size: 12.5px; border-radius: 8px; }
+    .btn-lock-active { background: var(--danger); color: #fff; border-color: #B91C1C; }
+    .btn-lock-active:hover:not(:disabled) { background: #B91C1C; }
+
+    .nav-count-pill {
+      display: inline-flex; align-items: center; justify-content: center;
+      min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px;
+      font-size: 11px; font-weight: 700; background: #fff; color: var(--danger);
+    }
+
+    .switch { position: relative; display: inline-block; width: 44px; height: 24px; flex-shrink: 0; }
+    .switch input { opacity: 0; width: 0; height: 0; }
+    .slider { position: absolute; inset: 0; background: #CBD5E1; border-radius: 999px; cursor: pointer; transition: background-color .2s ease; }
+    .slider::before {
+      content: ""; position: absolute; height: 18px; width: 18px; left: 3px; top: 3px;
+      background: #fff; border-radius: 50%; box-shadow: 0 1px 3px rgba(0,0,0,.2); transition: transform .2s ease;
+    }
+    .switch input:checked + .slider { background: var(--primary); }
+    .switch.switch-emerald input:checked + .slider { background: var(--emerald); }
+    .switch input:checked + .slider::before { transform: translateX(20px); }
+
+    .form-group { margin-bottom: 16px; }
+    .form-label { display: block; font-weight: 600; font-size: 13px; margin-bottom: 6px; }
+    .form-input, .form-select {
+      width: 100%; padding: 10px 13px; border: 1px solid var(--border-strong); border-radius: 10px;
+      background: #fff; color: var(--text); outline: none; transition: border-color .15s, box-shadow .15s;
+    }
+    .form-input:focus, .form-select:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(79,70,229,.14); }
+    .form-helper { margin-top: 5px; font-size: 11.5px; color: var(--text-muted); }
+    .form-helper.error { color: var(--danger); }
+    .form-helper.ok { color: var(--emerald); }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+
+    #loadingOverlay {
+      position: fixed; inset: 0; background: rgba(241,245,249,.9); backdrop-filter: blur(4px);
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; z-index: 2000;
+    }
+    .spinner { width: 36px; height: 36px; border: 3.5px solid #E2E8F0; border-top-color: var(--primary); border-radius: 50%; animation: spin .75s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    #toastContainer { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); z-index: 3000; display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
+    .toast { background: #0F172A; color: #fff; padding: 10px 18px; border-radius: 10px; font-size: 13px; font-weight: 500; box-shadow: var(--shadow-md); animation: fadeUp .2s ease; }
+    .toast.success { background: #065F46; }
+    .toast.error { background: #991B1B; }
+    @keyframes fadeUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+    .login-wrap, .lobby-wrap {
+      min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 20px;
+      background: linear-gradient(135deg, #EEF2FF 0%, #F1F5F9 55%, #F0FDFA 100%);
+    }
+    .login-card { background: #fff; width: 100%; max-width: 410px; border-radius: var(--radius-xl); border: 1px solid var(--border); box-shadow: var(--shadow-md); padding: 32px 28px; text-align: center; }
+    .lobby-card { background: #fff; width: 100%; max-width: 540px; border-radius: var(--radius-xl); border: 1px solid var(--border); box-shadow: var(--shadow-md); padding: 28px; }
+    .brand-logo {
+      width: 44px; height: 44px; border-radius: 12px; background: linear-gradient(135deg,#4F46E5 0%,#6366F1 100%);
+      color: #fff; display: inline-flex; align-items: center; justify-content: center; box-shadow: 0 4px 10px rgba(79,70,229,.28); flex-shrink: 0;
+    }
+    .login-card .brand-logo { width: 56px; height: 56px; margin-bottom: 14px; border-radius: 16px; }
+    .pin-input { text-align: center; font-size: 20px; letter-spacing: 6px; font-weight: 700; padding: 12px; }
+
+    .topbar { background: #fff; border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 40; }
+    .topbar-inner { max-width: 1180px; margin: 0 auto; padding: 12px 20px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+    .brand-row { display: flex; align-items: center; gap: 12px; }
+    .brand-title { font-size: 16px; font-weight: 700; line-height: 1.2; }
+    .brand-sub { font-size: 11.5px; color: var(--text-muted); }
+    .nav-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .container { max-width: 1180px; margin: 0 auto; padding: 24px 20px 60px; }
+
+    .alert-banner {
+      background: var(--amber-soft); border: 1px solid #FDE68A; color: #92400E; padding: 10px 14px; border-radius: 12px;
+      font-size: 13px; margin-bottom: 18px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    }
+    .alert-banner.danger {
+      background: var(--danger-soft); border-color: #FECACA; color: #991B1B; text-align: left; font-size: 12.5px; line-height: 1.5;
+    }
+    .section-header { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 14px; flex-wrap: wrap; }
+    .section-title { font-size: 20px; font-weight: 700; }
+    .section-sub { font-size: 13px; color: var(--text-muted); margin-top: 2px; }
+
+    .stats-filter-bar { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; flex-wrap: wrap; }
+    .stats-filter-select { width: auto; min-width: 240px; padding: 6px 11px; font-size: 13px; border-radius: 9px; }
+    .stats-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 20px; }
+    .stat-card { background: #fff; border: 1px solid var(--border); border-radius: var(--radius-md); padding: 14px 16px; box-shadow: var(--shadow-sm); }
+    .stat-label { font-size: 12px; color: var(--text-muted); font-weight: 500; }
+    .stat-value { font-size: 22px; font-weight: 700; margin-top: 2px; }
+
+    .rooms-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(350px, 1fr)); gap: 16px; }
+    .room-card { background: #fff; border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 18px; box-shadow: var(--shadow-sm); display: flex; flex-direction: column; gap: 12px; transition: box-shadow .15s, border-color .15s; }
+    .room-card:hover { box-shadow: var(--shadow-md); border-color: var(--border-strong); }
+    .room-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+    .room-title { font-size: 15.5px; font-weight: 700; word-break: break-word; }
+    .room-code { font-family: 'Inter', monospace; font-size: 11.5px; font-weight: 600; color: var(--primary); background: var(--primary-soft); padding: 2px 8px; border-radius: 6px; display: inline-block; margin-top: 4px; }
+    .badges { display: flex; flex-wrap: wrap; gap: 6px; }
+    .badge { display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; font-weight: 600; padding: 3px 9px; border-radius: 999px; background: #F1F5F9; color: var(--text-secondary); }
+    .badge-emerald { background: var(--emerald-soft); color: var(--emerald); }
+    .badge-slate { background: #E2E8F0; color: #475569; }
+    .badge-indigo { background: var(--primary-soft); color: var(--primary); }
+    .badge-amber { background: var(--amber-soft); color: var(--amber); }
+    .badge-danger { background: var(--danger-soft); color: var(--danger); }
+
+    .room-stats-box { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; background: #F8FAFC; border: 1px solid var(--border); border-radius: 10px; padding: 8px; }
+    .room-stat-item { display: flex; align-items: center; justify-content: space-between; padding: 6px 10px; border-radius: 8px; background: #fff; border: 1px solid var(--border); font-size: 12px; }
+    .room-stat-btn { cursor: pointer; transition: background .15s, border-color .15s; width: 100%; }
+    .room-stat-btn:hover { background: #F1F5F9; border-color: var(--border-strong); }
+    .room-stat-btn.has-alert { background: var(--danger-soft); border-color: #FECACA; }
+    .room-stat-label { color: var(--text-secondary); font-weight: 500; }
+    .room-stat-value { font-weight: 700; font-size: 12.5px; }
+    .room-stat-value.attempt { color: var(--primary); }
+    .room-stat-value.alert { color: var(--danger); }
+    .room-stat-value.clean { color: var(--emerald); }
+    .room-alert-breakdown { display: flex; flex-wrap: wrap; gap: 5px; margin-top: -4px; }
+    .mini-chip { font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 6px; background: #FFFBEB; color: #B45309; border: 1px solid #FDE68A; }
+    .mini-chip.danger { background: #FEF2F2; color: #B91C1C; border-color: #FECACA; }
+    .room-locked-strip {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      background: #FEF2F2; border: 1px solid #FECACA; color: #991B1B;
+      padding: 8px 11px; border-radius: 10px; font-size: 12px; font-weight: 600;
+    }
+    .room-actions { display: flex; flex-wrap: wrap; gap: 6px; padding-top: 12px; border-top: 1px solid #F1F5F9; }
+    .empty-state { background: #fff; border: 1.5px dashed var(--border-strong); border-radius: var(--radius-lg); padding: 48px 20px; text-align: center; color: var(--text-muted); }
+
+    .modal-backdrop { position: fixed; inset: 0; background: rgba(15,23,42,.5); backdrop-filter: blur(8px); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 1000; }
+    #changePinModal, #confirmActionModal { z-index: 1200; }
+    .modal-box { background: #fff; width: 100%; max-width: 510px; max-height: 92vh; overflow-y: auto; border-radius: var(--radius-xl); box-shadow: var(--shadow-modal); padding: 24px 26px; animation: modalIn .16s ease-out; }
+    .modal-box.modal-lg { max-width: 1120px; }
+    .modal-box.modal-sm { max-width: 400px; }
+    @keyframes modalIn { from { opacity: 0; transform: scale(.96) translateY(6px); } to { opacity: 1; transform: scale(1) translateY(0); } }
+    .modal-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+    .modal-title { font-size: 17px; font-weight: 700; }
+    .modal-close { background: transparent; border: none; color: var(--text-muted); cursor: pointer; padding: 4px; border-radius: 8px; display: flex; }
+    .modal-close:hover { background: #F1F5F9; color: var(--text); }
+    .toggle-card { border: 1px solid var(--border); border-radius: 12px; padding: 13px 14px; margin-bottom: 12px; display: flex; align-items: center; justify-content: space-between; gap: 14px; background: #fff; }
+    .toggle-card-title { font-size: 13px; font-weight: 600; }
+    .toggle-card-desc { font-size: 11.5px; color: var(--text-muted); margin-top: 2px; line-height: 1.45; }
+    .toggle-row-plain { display: flex; align-items: center; justify-content: space-between; padding: 8px 2px 16px; font-size: 13.5px; font-weight: 600; }
+    .modal-footer { display: flex; justify-content: flex-end; gap: 10px; padding-top: 6px; }
+
+    .info-note {
+      background: #EEF2FF; border: 1px solid #C7D2FE; color: #3730A3;
+      border-radius: 10px; padding: 10px 13px; font-size: 12.5px; margin-bottom: 12px; line-height: 1.5;
+    }
+    .otp-pill {
+      font-family: 'Inter', monospace; font-size: 15px; font-weight: 700; letter-spacing: 2px;
+      background: #FEF3C7; border: 1px solid #FDE68A; color: #92400E;
+      padding: 3px 10px; border-radius: 8px; display: inline-block;
+    }
+    .log-room-summary { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 12px; color: var(--text-secondary); margin-bottom: 8px; }
+
+    .table-wrap { border: 1px solid var(--border); border-radius: 12px; overflow: auto; max-height: 55vh; }
+    table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    th, td { padding: 8px 10px; text-align: left; border-bottom: 1px solid #F1F5F9; white-space: nowrap; }
+    th { background: #F8FAFC; font-weight: 600; color: var(--text-secondary); position: sticky; top: 0; z-index: 2; }
+    td.detail-cell { white-space: normal; min-width: 180px; color: var(--text-secondary); }
+
+    .rule-list { background: #F8FAFC; border: 1px solid var(--border); border-radius: 12px; padding: 13px 16px; margin: 14px 0 18px; font-size: 12.5px; color: var(--text-secondary); }
+    .rule-list ul { padding-left: 18px; display: flex; flex-direction: column; gap: 5px; }
+
+    #examView { position: fixed; inset: 0; background: #fff; display: flex; flex-direction: column; z-index: 500; }
+    .exam-bar { height: 54px; background: #0F172A; color: #fff; display: flex; align-items: center; justify-content: space-between; padding: 0 16px; gap: 12px; flex-shrink: 0; user-select: none; }
+    .exam-bar-left { display: flex; flex-direction: column; min-width: 0; }
+    .exam-bar-title { font-size: 13.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 280px; }
+    .exam-bar-student { font-size: 11px; color: #CBD5E1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .exam-timers { display: flex; align-items: center; gap: 10px; }
+    .timer-pill { background: rgba(255,255,255,.12); padding: 5px 11px; border-radius: 8px; font-family: 'Inter', monospace; font-size: 13px; font-weight: 700; display: inline-flex; align-items: center; gap: 5px; }
+    .timer-pill.warn { background: #B45309; color: #FEF3C7; }
+    .timer-pill.danger { background: #B91C1C; color: #FEE2E2; }
+    .exam-bar-right { display: flex; align-items: center; gap: 8px; }
+    #examDualWarnBar { background: #FEF3C7; color: #92400E; text-align: center; padding: 5px 12px; font-size: 12px; font-weight: 600; border-bottom: 1px solid #FDE68A; flex-shrink: 0; }
+    #examIframe { flex: 1; width: 100%; border: 0; background: #F8FAFC; }
+
+    .security-overlay { position: fixed; inset: 0; background: rgba(15,23,42,.95); backdrop-filter: blur(16px); z-index: 1500; display: flex; align-items: center; justify-content: center; padding: 20px; color: #fff; text-align: center; }
+    .security-card { background: #1E293B; border: 1px solid #334155; border-radius: var(--radius-xl); padding: 28px 24px; max-width: 460px; width: 100%; box-shadow: var(--shadow-modal); }
+    .security-countdown { font-family: 'Inter', monospace; font-size: 46px; font-weight: 700; color: #FCA5A5; margin: 12px 0; }
+    .locked-panel {
+      margin-top: 14px; background: rgba(15,23,42,.65); border: 1px solid #334155;
+      border-radius: 14px; padding: 14px; text-align: left;
+    }
+    .locked-sid-badge {
+      display: inline-block; font-family: 'Inter', monospace; font-weight: 700; font-size: 13px;
+      letter-spacing: 1px; background: #312E81; color: #C7D2FE; padding: 3px 10px; border-radius: 6px;
+    }
+    .otp-divider { text-align: center; font-size: 11.5px; color: #94A3B8; margin: 12px 0 8px; }
+    .otp-input-dark {
+      width: 100%; text-align: center; font-family: 'Inter', monospace; font-size: 22px; font-weight: 700;
+      letter-spacing: 8px; padding: 10px; border-radius: 10px; border: 1px solid #475569;
+      background: #0F172A; color: #FFFFFF; outline: none;
+    }
+    .otp-input-dark:focus { border-color: #818CF8; box-shadow: 0 0 0 3px rgba(129,140,248,.25); }
+
+    @media (max-width: 768px) {
+      .stats-grid { grid-template-columns: repeat(2, 1fr); }
+      .grid-2, .rooms-grid { grid-template-columns: 1fr; }
+      .exam-bar { height: auto; padding: 8px 10px; flex-wrap: wrap; }
+      .exam-bar-title { max-width: 180px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="loadingOverlay">
+    <div class="spinner"></div>
+    <div id="loadingText" style="font-weight:600;color:#475569;">กำลังโหลดระบบ...</div>
+  </div>
+  <div id="toastContainer"></div>
+
+  <!-- 1. TEACHER LOGIN -->
+  <div id="loginView" class="login-wrap hidden">
+    <div class="login-card">
+      <div class="brand-logo">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+      </div>
+      <h1 style="font-size:21px;font-weight:700;margin-bottom:4px;">ExamGuard Teacher</h1>
+      <p style="font-size:13px;color:var(--text-muted);margin-bottom:18px;">ระบบคุมสอบ Google Form (GitHub Pages + Apps Script API)</p>
+
+      <div id="loginConfigWarn" class="alert-banner danger hidden" style="margin-bottom:16px;">
+        <span>⚠️ <strong>ยังไม่ได้ตั้งค่า Backend URL:</strong> กรุณาแก้ไขค่า <code>GAS_API_URL</code> ในไฟล์ <code>index.html</code> ให้เป็นลิงก์ <code>/exec</code> จาก Google Apps Script ของคุณก่อนใช้งาน</span>
+      </div>
+
+      <form id="loginForm" onsubmit="handleTeacherLogin(event)">
+        <div class="form-group" style="text-align:left;">
+          <label class="form-label" for="loginPinInput">รหัส PIN สำหรับครูผู้สอน (เข้าระบบเท่านั้น)</label>
+          <input type="password" id="loginPinInput" class="form-input pin-input" placeholder="••••" autocomplete="current-password" required>
+          <div class="form-helper" id="loginError" style="color:var(--danger);min-height:18px;"></div>
+        </div>
+        <button type="submit" class="btn btn-primary" style="width:100%;padding:11px;">เข้าสู่ระบบจัดการห้องสอบ</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- 2. TEACHER DASHBOARD -->
+  <div id="dashboardView" class="hidden">
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div class="brand-row">
+          <div class="brand-logo">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+          </div>
+          <div>
+            <div class="brand-title">ExamGuard Teacher</div>
+            <div class="brand-sub">ระบบคุมสอบ Google Form • GitHub Pages + Sheets API</div>
+          </div>
+        </div>
+        <div class="nav-actions">
+          <button type="button" id="lockedNavBtn" class="btn btn-secondary btn-sm" onclick="openLockedModal('')">
+            🔓 รอปลดล็อก <span id="lockedBadgeCount" class="nav-count-pill hidden">0</span>
+          </button>
+          <a id="openSheetBtn" href="#" target="_blank" rel="noopener" class="btn btn-amber btn-sm">เปิด Sheets</a>
+          <button type="button" class="btn btn-teal btn-sm" onclick="openGuideModal()">คู่มือ</button>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="openLogModal('')">ประวัติ Log</button>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="openChangePinModal()">เปลี่ยนรหัสครู</button>
+          <button type="button" class="btn btn-danger-soft btn-sm" onclick="handleLogout()">ออก</button>
+        </div>
+      </div>
+    </header>
+
+    <main class="container">
+      <div id="defaultPinBanner" class="alert-banner hidden">
+        <span>⚠️ คุณกำลังใช้รหัส PIN เข้าระบบครูค่าเริ่มต้น เพื่อความปลอดภัยแนะนำให้เปลี่ยนรหัสใหม่ก่อนเปิดสอบจริง</span>
+        <button type="button" class="btn btn-amber btn-sm" onclick="openChangePinModal()">เปลี่ยนรหัสเข้าระบบ</button>
+      </div>
+      <div id="notDeployedBanner" class="alert-banner hidden">
+        <span>ℹ️ กำลังเปิดไฟล์แบบ Local (<code>file://</code>) จึงยังไม่สามารถสร้างลิงก์สอบหรือ QR Code ได้ กรุณาเปิดผ่าน URL ของ GitHub Pages</span>
+      </div>
+
+      <div class="section-header">
+        <div>
+          <h2 class="section-title">ชุดข้อสอบของคุณ</h2>
+          <p class="section-sub">สถิติแจ้งเตือนแยกตามแต่ละห้องสอบ และสามารถกดปลดล็อกรายเครื่องหรือดูรหัสใช้ครั้งเดียว (OTP) ได้จากปุ่ม "รอปลดล็อก"</p>
+        </div>
+        <button type="button" class="btn btn-primary" onclick="openRoomModal(null)">+ สร้างห้องสอบใหม่</button>
+      </div>
+
+      <div class="stats-filter-bar">
+        <label for="statsRoomFilter" style="font-size:12.5px;font-weight:600;color:var(--text-secondary);">มุมมองตัวเลขสถิติ:</label>
+        <select id="statsRoomFilter" class="form-select stats-filter-select" onchange="renderTopStats()">
+          <option value="">รวมทุกห้องสอบที่มีอยู่</option>
+        </select>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="refreshDashboardSilent(true)">รีเฟรชตัวเลข</button>
+      </div>
+
+      <div class="stats-grid">
+        <div class="stat-card"><div class="stat-label" id="statTotalRoomsLabel">ห้องสอบทั้งหมด</div><div class="stat-value" id="statTotalRooms">0</div></div>
+        <div class="stat-card"><div class="stat-label" id="statActiveRoomsLabel">กำลังเปิดรับสอบ</div><div class="stat-value" id="statActiveRooms" style="color:var(--emerald);">0</div></div>
+        <div class="stat-card"><div class="stat-label" id="statAttemptsLabel">จำนวนครั้งเข้าสอบ</div><div class="stat-value" id="statAttempts" style="color:var(--primary);">0</div></div>
+        <div class="stat-card"><div class="stat-label" id="statViolationsLabel">เหตุการณ์แจ้งเตือน</div><div class="stat-value" id="statViolations" style="color:var(--danger);">0</div></div>
+      </div>
+
+      <div id="roomsContainer" class="rooms-grid"></div>
+      <div id="roomsEmpty" class="empty-state hidden">
+        <div style="font-size:36px;margin-bottom:8px;">📝</div>
+        <div style="font-size:16px;font-weight:700;color:var(--text);margin-bottom:4px;">ยังไม่มีห้องสอบ</div>
+        <p style="margin-bottom:16px;">กดปุ่มด้านล่างเพื่อสร้างห้องสอบแรกและรับลิงก์ส่งให้นักเรียน</p>
+        <button type="button" class="btn btn-primary" onclick="openRoomModal(null)">+ สร้างห้องสอบใหม่</button>
+      </div>
+    </main>
+  </div>
+
+  <!-- 3. STUDENT LOBBY -->
+  <div id="lobbyView" class="lobby-wrap hidden">
+    <div class="lobby-card">
+      <div id="previewBadge" class="alert-banner hidden" style="margin-bottom:14px;">
+        <span>👁️ โหมดทดสอบมุมมองนักเรียน (ไม่บันทึกลง Log จริง)</span>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="exitPreviewMode()">กลับหน้าครู</button>
+      </div>
+      <div class="brand-row" style="margin-bottom:16px;">
+        <div class="brand-logo" style="width:40px;height:40px;">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+        </div>
+        <div>
+          <div class="brand-sub" style="font-weight:600;color:var(--primary);">ExamGuard • ห้องสอบออนไลน์</div>
+          <div id="lobbyRoomTitle" style="font-size:18px;font-weight:700;">-</div>
+        </div>
+      </div>
+
+      <div id="lobbyClosedBox" class="hidden" style="background:var(--danger-soft);border:1px solid #FECACA;color:#991B1B;padding:20px;border-radius:12px;text-align:center;">
+        <div style="font-size:28px;margin-bottom:6px;">🔒</div>
+        <div id="lobbyClosedTitle" style="font-weight:700;font-size:15px;">ห้องสอบนี้ยังไม่เปิดรับคำตอบ หรือปิดรับแล้ว</div>
+        <p id="lobbyClosedSub" style="font-size:12.5px;margin-top:4px;">กรุณาติดต่อครูผู้คุมสอบ</p>
+      </div>
+
+      <div id="lobbyFormArea">
+        <div class="badges" id="lobbyBadges" style="margin-bottom:8px;"></div>
+        <div id="lobbyDualAlert" class="alert-banner hidden" style="margin-top:10px;margin-bottom:8px;">
+          <span>⚠️ ตรวจพบการเชื่อมต่อหลายหน้าจอ (Dual Monitor) กรุณาถอดจอที่ 2 ก่อนเริ่มสอบ</span>
+        </div>
+        <div class="rule-list">
+          <div style="font-weight:700;color:var(--text);margin-bottom:6px;">กฎและข้อตกลงก่อนเริ่มทำข้อสอบ</div>
+          <ul id="lobbyRulesList"></ul>
+        </div>
+        <form onsubmit="startStudentExam(event)">
+          <div class="grid-2">
+            <div class="form-group"><label class="form-label" for="stuId">เลขที่ / รหัสนักเรียน</label><input type="text" id="stuId" class="form-input" placeholder="เช่น 01 หรือ 12345" required></div>
+            <div class="form-group"><label class="form-label" for="stuClass">ชั้น / ห้อง</label><input type="text" id="stuClass" class="form-input" placeholder="เช่น ม.4/1" required></div>
+          </div>
+          <div class="form-group"><label class="form-label" for="stuName">ชื่อ - นามสกุล</label><input type="text" id="stuName" class="form-input" placeholder="เช่น ด.ช.รักเรียน ขยันยิ่ง" required></div>
+          <label style="display:flex;align-items:center;gap:8px;font-size:13px;margin-bottom:16px;cursor:pointer;">
+            <input type="checkbox" id="stuAcceptRules" required style="width:16px;height:16px;accent-color:var(--primary);">
+            <span>ข้าพเจ้ารับทราบกฎการสอบและพร้อมเข้าสู่โหมดคุมสอบ</span>
+          </label>
+          <button type="submit" id="lobbyStartBtn" class="btn btn-primary" style="width:100%;padding:12px;font-size:14.5px;">เริ่มทำข้อสอบ</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4. ACTIVE EXAM -->
+  <div id="examView" class="hidden">
+    <div class="exam-bar">
+      <div class="exam-bar-left">
+        <div class="exam-bar-title" id="examBarTitle">-</div>
+        <div class="exam-bar-student" id="examBarStudent">-</div>
+      </div>
+      <div class="exam-timers">
+        <div class="timer-pill" id="mainTimerPill" title="เวลาทำข้อสอบคงเหลือ"><span id="examTimeText">00:00</span></div>
+        <div class="timer-pill" id="awayTimerPill" title="เวลาออกนอกเว็บสะสมที่เหลือ"><span>ออกนอกเว็บ: <span id="awayTimeText">0</span> วิ</span></div>
+      </div>
+      <div class="exam-bar-right">
+        <button type="button" class="btn btn-secondary btn-sm" onclick="requestFullscreenSafe()" style="background:rgba(255,255,255,.12);color:#fff;border-color:rgba(255,255,255,.2);">เต็มจอ</button>
+        <button type="button" id="previewExitTopBtn" class="btn btn-amber btn-sm hidden" onclick="exitPreviewMode()">เลิกทดสอบ</button>
+        <button type="button" class="btn btn-emerald btn-sm" onclick="openFinishConfirmModal()">เสร็จสิ้น / ส่งข้อสอบ</button>
+      </div>
+    </div>
+    <div id="examDualWarnBar" class="hidden">⚠️ ตรวจพบการต่อ 2 หน้าจอ ระบบกำลังติดตามการเลื่อนเมาส์ออกนอกขอบหน้าต่าง</div>
+    <iframe id="examIframe" allowfullscreen referrerpolicy="no-referrer-when-downgrade" src="about:blank"></iframe>
+  </div>
+
+  <!-- 5. FINISH VIEW -->
+  <div id="finishView" class="lobby-wrap hidden">
+    <div class="lobby-card" style="text-align:center;">
+      <div style="font-size:46px;margin-bottom:8px;">✅</div>
+      <h2 style="font-size:20px;font-weight:700;margin-bottom:6px;">สิ้นสุดการทำข้อสอบแล้ว</h2>
+      <p id="finishSubText" style="font-size:13px;color:var(--text-muted);margin-bottom:18px;">ระบบบันทึกประวัติการเข้าสอบเรียบร้อยแล้ว</p>
+      <div id="finishSummaryBox" class="rule-list" style="text-align:left;"></div>
+      <p style="font-size:12px;color:var(--danger);font-weight:600;margin-bottom:16px;">หากยังไม่ได้กดปุ่ม "ส่ง" (Submit) ภายใน Google Form ผลการสอบจะไม่ถูกส่งถึงครู</p>
+      <button type="button" id="finishBackPreviewBtn" class="btn btn-primary hidden" onclick="exitPreviewMode()">กลับหน้าแดชบอร์ดครู</button>
+    </div>
+  </div>
+
+  <!-- SECURITY OVERLAY -->
+  <div id="securityOverlay" class="security-overlay hidden">
+    <div class="security-card">
+      <div id="secIcon" style="font-size:46px;margin-bottom:6px;">⚠️</div>
+      <h2 id="secTitle" style="font-size:19px;font-weight:700;">ตรวจพบการออกนอกหน้าจอสอบ</h2>
+      <p id="secReason" style="font-size:13px;color:#CBD5E1;margin-top:6px;">ระบบได้ซ่อนข้อสอบไว้ชั่วคราว</p>
+
+      <div id="secCountdownWrap">
+        <div class="security-countdown" id="secCountdownText">20</div>
+        <div id="secCountdownHint" style="font-size:12px;color:#94A3B8;margin-bottom:16px;">วินาทีที่เหลือก่อนถูกระงับสิทธิ์การสอบ</div>
+      </div>
+
+      <button type="button" id="secResumeBtn" class="btn btn-primary" style="width:100%;padding:12px;margin-top:12px;" onclick="resumeFromOverlay()">กลับเข้าสู่หน้าทำข้อสอบ</button>
+
+      <div id="secLockedPanel" class="locked-panel hidden">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+          <span style="font-size:12px;color:#CBD5E1;">รหัสหน้าจอนี้:</span>
+          <span id="secSessionId" class="locked-sid-badge">-</span>
+        </div>
+        <div id="secPollStatus" style="font-size:12px;color:#93C5FD;line-height:1.45;margin-bottom:10px;">
+          กำลังรอครูปลดล็อกจากหน้าจอครู... (ตรวจสอบอัตโนมัติทุก 4 วินาที)
+        </div>
+        <div style="display:flex;gap:8px;margin-bottom:4px;">
+          <button type="button" class="btn btn-secondary btn-sm" style="flex:1;background:#334155;color:#F8FAFC;border-color:#475569;" onclick="pollUnlockStatus(true)">ตรวจสอบสถานะทันที</button>
+          <button type="button" id="secRetryLockBtn" class="btn btn-amber btn-sm hidden" onclick="sendLockRequestToServer()">ส่งคำขออีกครั้ง</button>
+        </div>
+
+        <div class="otp-divider">— หรือกรอกรหัสปลดล็อกใช้ครั้งเดียว (OTP) จากครู —</div>
+        <form onsubmit="handleOtpUnlockSubmit(event)">
+          <input type="text" id="secOtpInput" class="otp-input-dark" inputmode="numeric" maxlength="6" placeholder="000000" autocomplete="off">
+          <div id="secOtpError" style="color:#FCA5A5;font-size:12px;min-height:18px;margin:4px 0 6px;"></div>
+          <button type="submit" id="secOtpSubmitBtn" class="btn btn-amber" style="width:100%;padding:10px;">ปลดล็อกด้วยรหัสใช้ครั้งเดียว</button>
+        </form>
+        <div style="font-size:11px;color:#94A3B8;margin-top:8px;text-align:center;">
+          หลังปลดล็อก ระบบจะคืนเวลาออกนอกเว็บตามที่ครูตั้งไว้ (<span id="secDefaultAwayLabel">-</span> วิ)
+        </div>
+
+        <button type="button" id="secPreviewUnlockBtn" class="btn btn-emerald btn-sm hidden" style="width:100%;margin-top:10px;" onclick="simulatePreviewRemoteUnlock()">
+          จำลองครูกดปลดล็อกจากแดชบอร์ด (โหมดทดสอบ)
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: CREATE / EDIT ROOM -->
+  <div id="roomModal" class="modal-backdrop hidden">
+    <div class="modal-box" role="dialog" aria-modal="true">
+      <div class="modal-header">
+        <h3 class="modal-title" id="roomModalHeading">สร้างห้องสอบใหม่</h3>
+        <button type="button" class="modal-close" onclick="closeModal('roomModal')">✕</button>
+      </div>
+      <form id="roomForm" onsubmit="handleSaveRoom(event)">
+        <input type="hidden" id="rmId">
+        <div class="form-group">
+          <label class="form-label" for="rmTitle">ชื่อวิชา / ชื่อการสอบ</label>
+          <input type="text" id="rmTitle" class="form-input" placeholder="เช่น สอบกลางภาค วิทยาการคำนวณ ม.4" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="rmFormUrl">ลิงก์ Google Form</label>
+          <input type="url" id="rmFormUrl" class="form-input" placeholder="https://docs.google.com/forms/d/e/.../viewform" oninput="previewFormUrlHint()" required>
+          <div id="rmUrlHelper" class="form-helper">ระบบจะปรับเป็นโหมดฝังหน้าเว็บให้อัตโนมัติ (ห้ามใช้ฟอร์มที่มีคำถามอัปโหลดไฟล์)</div>
+        </div>
+        <div class="grid-2">
+          <div class="form-group"><label class="form-label" for="rmMinutes">เวลาทำข้อสอบ (นาที)</label><input type="number" id="rmMinutes" class="form-input" min="1" max="600" value="45" required></div>
+          <div class="form-group"><label class="form-label" for="rmAwaySeconds">เวลาออกนอกเว็บ (วินาที)</label><input type="number" id="rmAwaySeconds" class="form-input" min="5" max="3600" value="20" required></div>
+        </div>
+        <div class="toggle-card">
+          <div>
+            <div class="toggle-card-title">นับเวลาถอยหลังทันทีเมื่อออกจาก Full Screen</div>
+            <div class="toggle-card-desc">เปิด: ออกจากเต็มจอ (Esc) จะเริ่มหักเวลาทันที / ปิด: ขึ้นเตือนบังข้อสอบอย่างเดียว</div>
+          </div>
+          <label class="switch"><input type="checkbox" id="rmStrictFs"><span class="slider"></span></label>
+        </div>
+        <div class="toggle-card">
+          <div>
+            <div class="toggle-card-title">ป้องกันคอม 2 จอ (นับเวลาเมื่อเมาส์ออกนอกหน้าจอ)</div>
+            <div class="toggle-card-desc">เปิด: แจ้งเตือนเมื่อต่อ 2 จอ และเริ่มหักเวลาหากเมาส์หลุดขอบเกิน 1.5 วิ</div>
+          </div>
+          <label class="switch"><input type="checkbox" id="rmAntiDual"><span class="slider"></span></label>
+        </div>
+        <div class="toggle-row-plain">
+          <span>เปิดรับการสอบทันที</span>
+          <label class="switch switch-emerald"><input type="checkbox" id="rmActive" checked><span class="slider"></span></label>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" onclick="closeModal('roomModal')">ยกเลิก</button>
+          <button type="submit" id="rmSaveBtn" class="btn btn-primary">บันทึกห้องสอบ</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: LOCKED SCREENS & REMOTE UNLOCK -->
+  <div id="lockedModal" class="modal-backdrop hidden">
+    <div class="modal-box modal-lg">
+      <div class="modal-header">
+        <h3 class="modal-title">หน้าจอนักเรียนที่รอปลดล็อก</h3>
+        <button type="button" class="modal-close" onclick="closeModal('lockedModal')">✕</button>
+      </div>
+      <div class="info-note">
+        🔒 <strong>แยกจากรหัสเข้าระบบครูแล้ว:</strong> ครูสามารถกดปุ่ม <strong>"ปลดล็อกเครื่องนี้"</strong> เพื่อปลดล็อกทางไกลได้ทันที (หน้าจอนักเรียนจะปลดเองภายใน ~4 วินาที) หรือบอก <strong>รหัสใช้ครั้งเดียว 6 หลัก (OTP)</strong> เฉพาะเครื่องนั้นแทนก็ได้ เมื่อใช้แล้วรหัสจะหมดอายุทันที
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px;align-items:center;">
+        <select id="lockedRoomFilter" class="form-select" style="width:auto;min-width:240px;" onchange="loadLockedSessions(false)"><option value="">ทุกห้องสอบ</option></select>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="loadLockedSessions(false)">รีเฟรชรายการ</button>
+        <span id="lockedMetaInfo" style="font-size:12px;color:var(--text-muted);margin-left:auto;"></span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>เวลาล็อก</th><th>รหัสจอ</th><th>ห้องสอบ</th><th>เลขที่ / ชื่อนักเรียน</th>
+              <th>ชั้น</th><th>ปลดล็อกไปแล้ว</th><th>รหัสใช้ครั้งเดียว (OTP)</th><th>การจัดการ</th>
+            </tr>
+          </thead>
+          <tbody id="lockedTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: LOG VIEWER -->
+  <div id="logModal" class="modal-backdrop hidden">
+    <div class="modal-box modal-lg">
+      <div class="modal-header">
+        <h3 class="modal-title">ประวัติการเข้าสอบและแจ้งเตือน (Log)</h3>
+        <button type="button" class="modal-close" onclick="closeModal('logModal')">✕</button>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px;align-items:center;">
+        <select id="logRoomFilter" class="form-select" style="width:auto;min-width:240px;" onchange="loadLogsData()"><option value="">ทุกห้องสอบ</option></select>
+        <input type="text" id="logSearchInput" class="form-input" placeholder="ค้นหาชื่อ / รหัสนักเรียน / เหตุการณ์" style="flex:1;min-width:180px;" oninput="renderLogsTable()">
+        <button type="button" class="btn btn-secondary btn-sm" onclick="loadLogsData()">รีเฟรช</button>
+        <button type="button" class="btn btn-teal btn-sm" onclick="exportLogsCsv()">ส่งออก CSV</button>
+        <button type="button" class="btn btn-danger-soft btn-sm" onclick="handleClearLogs()">ล้าง Log</button>
+      </div>
+      <div id="logRoomSummary" class="log-room-summary"></div>
+      <div id="logMetaInfo" style="font-size:12px;color:var(--text-muted);margin-bottom:8px;"></div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>วัน-เวลา</th><th>ห้องสอบ</th><th>รหัส/เลขที่</th><th>ชื่อ - นามสกุล</th><th>ห้อง</th>
+              <th>เหตุการณ์</th><th>ออกนอกเว็บ (วิ)</th><th>เวลาสะสมเหลือ</th><th>รายละเอียด</th>
+            </tr>
+          </thead>
+          <tbody id="logTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: GUIDE -->
+  <div id="guideModal" class="modal-backdrop hidden">
+    <div class="modal-box">
+      <div class="modal-header"><h3 class="modal-title">คู่มือการใช้งาน ExamGuard</h3><button type="button" class="modal-close" onclick="closeModal('guideModal')">✕</button></div>
+      <div style="font-size:13px;color:var(--text-secondary);display:flex;flex-direction:column;gap:10px;line-height:1.6;">
+        <div><strong>1. โครงสร้าง GitHub Pages + Apps Script API:</strong> หน้าเว็บอยู่บน GitHub Pages จึงไม่มีแถบเตือน Google และตรวจจับ Full Screen / สลับแท็บ / เมาส์หลุดจอได้แม่นยำขึ้น</div>
+        <div><strong>2. รหัสเข้าระบบครูแยกจากรหัสปลดล็อก:</strong> รหัส PIN ครูใช้เข้าหน้าแดชบอร์ดนี้เท่านั้น นักเรียนไม่สามารถนำไปปลดล็อกหน้าจอได้</div>
+        <div><strong>3. การปลดล็อกเมื่อนักเรียนหมดเวลาออกนอกจอ:</strong> กดปุ่ม <strong>"รอปลดล็อก"</strong> ด้านบนขวา จากนั้นกด <strong>"ปลดล็อกเครื่องนี้"</strong> เพื่อปลดจากหน้าครูทันที หรือบอก <strong>รหัสใช้ครั้งเดียว 6 หลัก (OTP)</strong> เฉพาะเครื่องนั้น</div>
+        <div><strong>4. การลบห้องและคืนค่าสถิติ:</strong> เมื่อลบห้องสอบ ระบบจะล้าง Log และ Session ของห้องนั้นและคืนค่าเป็น 0</div>
+        <div><strong>5. ลืมรหัสเข้าระบบครู หรือเปลี่ยน Deployment ใหม่:</strong> แก้ PIN ใน Google Sheets → แท็บ <code>Config</code> → แถว <code>TEACHER_PIN</code>; หากสร้าง Deployment ใหม่ให้นำลิงก์ <code>/exec</code> มาอัปเดตที่ตัวแปร <code>GAS_API_URL</code> ใน <code>index.html</code></div>
+      </div>
+      <div class="modal-footer" style="margin-top:16px;"><button type="button" class="btn btn-primary" onclick="closeModal('guideModal')">เข้าใจแล้ว</button></div>
+    </div>
+  </div>
+
+  <!-- MODAL: CHANGE TEACHER LOGIN PIN -->
+  <div id="changePinModal" class="modal-backdrop hidden">
+    <div class="modal-box modal-sm">
+      <div class="modal-header"><h3 class="modal-title">เปลี่ยนรหัส PIN เข้าระบบครู</h3><button type="button" class="modal-close" onclick="closeModal('changePinModal')">✕</button></div>
+      <form onsubmit="handleChangePin(event)">
+        <div class="form-group"><label class="form-label" for="oldPinInput">รหัส PIN ปัจจุบัน</label><input type="password" id="oldPinInput" class="form-input" required></div>
+        <div class="form-group"><label class="form-label" for="newPinInput">รหัส PIN ใหม่ (4–12 ตัว)</label><input type="password" id="newPinInput" class="form-input" minlength="4" maxlength="12" required></div>
+        <div class="form-group"><label class="form-label" for="confirmPinInput">ยืนยันรหัส PIN ใหม่</label><input type="password" id="confirmPinInput" class="form-input" minlength="4" maxlength="12" required></div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" onclick="closeModal('changePinModal')">ยกเลิก</button>
+          <button type="submit" class="btn btn-primary">บันทึกรหัสใหม่</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: QR CODE -->
+  <div id="qrModal" class="modal-backdrop hidden">
+    <div class="modal-box modal-sm" style="text-align:center;">
+      <div class="modal-header"><h3 class="modal-title">QR Code เข้าห้องสอบ</h3><button type="button" class="modal-close" onclick="closeModal('qrModal')">✕</button></div>
+      <div id="qrTitle" style="font-weight:700;margin-bottom:4px;"></div>
+      <div id="qrCodeId" class="room-code" style="margin-bottom:14px;"></div>
+      <div style="background:#F8FAFC;border:1px solid var(--border);border-radius:14px;padding:14px;display:inline-block;margin-bottom:14px;">
+        <img id="qrImage" src="" alt="QR Code" width="220" height="220" style="display:block;">
+      </div>
+      <div id="qrUrlText" style="font-size:11.5px;color:var(--text-muted);word-break:break-all;margin-bottom:14px;"></div>
+      <button type="button" class="btn btn-primary" style="width:100%;" onclick="copyText(state.qrCurrentUrl,'คัดลอกลิงก์สอบแล้ว')">คัดลอกลิงก์สอบ</button>
+    </div>
+  </div>
+
+  <!-- MODAL: FINISH CONFIRM -->
+  <div id="finishConfirmModal" class="modal-backdrop hidden">
+    <div class="modal-box modal-sm">
+      <div class="modal-header"><h3 class="modal-title">ยืนยันการจบการสอบ</h3><button type="button" class="modal-close" onclick="closeModal('finishConfirmModal')">✕</button></div>
+      <p style="font-size:13.5px;color:var(--text-secondary);margin-bottom:16px;">คุณได้กดปุ่ม <strong>"ส่ง" (Submit)</strong> ภายใน Google Form เรียบร้อยแล้วใช่หรือไม่? หากกดยืนยันแล้วระบบจะปิดหน้าข้อสอบทันที</p>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" onclick="closeModal('finishConfirmModal')">กลับไปทำต่อ</button>
+        <button type="button" class="btn btn-emerald" onclick="confirmFinishExam()">ยืนยันจบการสอบ</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: CONFIRM ACTION -->
+  <div id="confirmActionModal" class="modal-backdrop hidden">
+    <div class="modal-box modal-sm">
+      <div class="modal-header"><h3 class="modal-title" id="confirmActionTitle">ยืนยันการดำเนินการ</h3><button type="button" class="modal-close" onclick="closeModal('confirmActionModal')">✕</button></div>
+      <p id="confirmActionMessage" style="font-size:13.5px;color:var(--text-secondary);margin-bottom:18px;"></p>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" onclick="closeModal('confirmActionModal')">ยกเลิก</button>
+        <button type="button" id="confirmActionOkBtn" class="btn btn-danger">ยืนยัน</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /* ==================== CONFIG (แก้ไขแค่บรรทัดนี้) ==================== */
+    const GAS_API_URL = 'https://script.google.com/macros/s/ใส่รหัส_DEPLOYMENT_ID_ของคุณ/exec';
+    /* =================================================================== */
+
+    const urlParams = new URLSearchParams(window.location.search);
+    const INITIAL_EXAM_ID = (urlParams.get('exam') || '').trim();
+    const INITIAL_WEBAPP_URL = window.location.protocol.startsWith('http')
+      ? window.location.origin + window.location.pathname
+      : '';
+
+    const isApiConfigured = () =>
+      /^https:\/\/script\.google\.com\/(?:a\/macros\/[^/\s]+|macros)\/s\/[A-Za-z0-9_-]{10,}\/exec(?:\?.*)?$/i.test(GAS_API_URL.trim());
+
+    async function callApi(action, ...args) {
+      if (!isApiConfigured()) {
+        throw new Error('ยังไม่ได้ใส่ลิงก์ GAS_API_URL (/exec) ในไฟล์ index.html');
+      }
+      const res = await fetch(GAS_API_URL.trim(), {
+        method: 'POST',
+        redirect: 'follow',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action: action, args: args })
+      });
+      if (!res.ok) {
+        throw new Error('HTTP ' + res.status + ' — ตรวจสอบการ Deploy แบบทุกคน (Anyone)');
+      }
+      const text = await res.text();
+      try {
+        return JSON.parse(text);
+      } catch (e) {
+        throw new Error('เซิร์ฟเวอร์ไม่ตอบกลับเป็น JSON (ตรวจสอบสิทธิ์ Deploy เป็น "ทุกคน / Anyone" และใช้ลิงก์ /exec)');
+      }
+    }
+
+    const state = {
+      pin: '', rooms: [], lockedSessions: [], logs: [], lastLogOrphanCount: 0,
+      stats: { totalRooms: 0, activeRooms: 0, totalAttempts: 0, totalViolations: 0, totalLocked: 0, byRoom: {} },
+      webAppUrl: INITIAL_WEBAPP_URL, sheetUrl: '', isDefaultPin: false,
+      qrCurrentUrl: '', confirmCallback: null,
+      teacherPollId: null, teacherPollInFlight: false
+    };
+
+    const student = {
+      inExam: false, isPreview: false, room: null, sessionId: '', previewOtp: '',
+      id: '', name: '', klass: '', examEndAt: 0, awayRemainingSec: 20, awayStartedAt: null,
+      activeReasons: new Set(), hasEnteredFullscreen: false, isLocked: false, isFinished: false,
+      violationCount: 0, totalAwayAccumSec: 0,
+      mainTimerId: null, awayTickId: null, mouseLeaveTimer: null, blurCheckTimer: null,
+      unlockPollId: null, unlockPollInFlight: false, dualWarnLogged: false
+    };
+
+    const EVENT_LABELS = {
+      START_EXAM: { text: 'เริ่มสอบ', cls: 'badge-indigo' },
+      FINISH_EXAM: { text: 'จบการสอบ', cls: 'badge-emerald' },
+      TIME_UP: { text: 'หมดเวลาสอบ', cls: 'badge-slate' },
+      TAB_SWITCH: { text: 'สลับแท็บ/โปรแกรม', cls: 'badge-amber' },
+      EXIT_FULLSCREEN: { text: 'ออกเต็มจอ', cls: 'badge-amber' },
+      MOUSE_LEAVE: { text: 'เมาส์หลุดจอ', cls: 'badge-amber' },
+      DUAL_MONITOR: { text: 'พบต่อ 2 จอ', cls: 'badge-amber' },
+      VIOLATION_RETURN: { text: 'กลับเข้าหน้าสอบ', cls: 'badge-slate' },
+      DISQUALIFIED: { text: 'หมดเวลาออกนอกเว็บ', cls: 'badge-danger' },
+      TEACHER_UNLOCK: { text: 'ครูปลดล็อก', cls: 'badge-indigo' }
+    };
+
+    const emptyRoomStats = () => ({ attempts: 0, violations: 0, tabSwitch: 0, exitFullscreen: 0, mouseLeave: 0, dualMonitor: 0, disqualified: 0, lockedNow: 0 });
+    const escapeHtml = s => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+    const openModal = id => document.getElementById(id).classList.remove('hidden');
+    const closeModal = id => document.getElementById(id).classList.add('hidden');
+    const showView = id => ['loginView','dashboardView','lobbyView','examView','finishView'].forEach(v => document.getElementById(v).classList.toggle('hidden', v !== id));
+    const formatMMSS = sec => { const s = Math.max(0, Math.floor(sec)); return String(Math.floor(s/60)).padStart(2,'0') + ':' + String(s%60).padStart(2,'0'); };
+    const getFullscreenElement = () => document.fullscreenElement || document.webkitFullscreenElement || null;
+
+    function showLoading(show, text) {
+      if (text) document.getElementById('loadingText').textContent = text;
+      document.getElementById('loadingOverlay').classList.toggle('hidden', !show);
+    }
+
+    function showToast(msg, type) {
+      const div = document.createElement('div');
+      div.className = 'toast ' + (type || '');
+      div.textContent = msg;
+      document.getElementById('toastContainer').appendChild(div);
+      setTimeout(() => div.remove(), 3400);
+    }
+
+    function openConfirmDialog(title, message, onOk) {
+      document.getElementById('confirmActionTitle').textContent = title;
+      document.getElementById('confirmActionMessage').textContent = message;
+      state.confirmCallback = onOk;
+      document.getElementById('confirmActionOkBtn').onclick = () => {
+        closeModal('confirmActionModal');
+        if (state.confirmCallback) state.confirmCallback();
+      };
+      openModal('confirmActionModal');
+    }
+
+    function copyText(text, successMsg) {
+      if (!text) return showToast('ยังไม่มีข้อความสำหรับคัดลอก', 'error');
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => showToast(successMsg || 'คัดลอกสำเร็จ', 'success'), () => fallbackCopy(text, successMsg));
+      } else fallbackCopy(text, successMsg);
+    }
+
+    function fallbackCopy(text, successMsg) {
+      const ta = document.createElement('textarea');
+      ta.value = text; ta.style.cssText = 'position:fixed;left:-9999px;';
+      document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy'); showToast(successMsg || 'คัดลอกสำเร็จ', 'success'); }
+      catch (e) { showToast('ไม่สามารถคัดลอกได้ กรุณาคัดลอกเอง', 'error'); }
+      ta.remove();
+    }
+
+    function getStudentLink(roomId) {
+      if (!state.webAppUrl) return '';
+      return state.webAppUrl + (state.webAppUrl.includes('?') ? '&' : '?') + 'exam=' + encodeURIComponent(roomId);
+    }
+
+    function requestFullscreenSafe() {
+      const fn = document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen;
+      if (!fn) return;
+      try {
+        const res = fn.call(document.documentElement);
+        if (res && typeof res.then === 'function') res.then(() => { student.hasEnteredFullscreen = true; }).catch(() => {});
+        else student.hasEnteredFullscreen = true;
+      } catch (e) {}
+    }
+
+    function exitFullscreenSafe() {
+      const fn = document.exitFullscreen || document.webkitExitFullscreen;
+      if (getFullscreenElement() && fn) {
+        try { const res = fn.call(document); if (res && typeof res.catch === 'function') res.catch(() => {}); } catch (e) {}
+      }
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      setupGlobalExamListeners();
+      if (!isApiConfigured()) {
+        document.getElementById('loginConfigWarn').classList.remove('hidden');
+      }
+      if (INITIAL_EXAM_ID) {
+        loadStudentRoom(INITIAL_EXAM_ID, false);
+      } else {
+        let savedPin = '';
+        try { savedPin = sessionStorage.getItem('eg_teacher_pin') || ''; } catch (e) {}
+        if (savedPin && isApiConfigured()) fetchDashboard(savedPin, true);
+        else { showLoading(false); showView('loginView'); }
+      }
+    });
+
+    /* ===== Teacher Login, Polling & Dashboard ===== */
+    function handleTeacherLogin(e) {
+      e.preventDefault();
+      const pin = document.getElementById('loginPinInput').value.trim();
+      const errEl = document.getElementById('loginError');
+      errEl.textContent = '';
+      if (!isApiConfigured()) {
+        errEl.textContent = 'ยังไม่ได้ตั้งค่า GAS_API_URL (/exec) ในไฟล์ index.html';
+        return;
+      }
+      if (pin) fetchDashboard(pin, false);
+    }
+
+    function fetchDashboard(pin, silentFallback) {
+      showLoading(true, 'กำลังโหลดข้อมูลห้องสอบ...');
+      callApi('getDashboardData', pin)
+        .then(res => {
+          showLoading(false);
+          if (!res || !res.ok) {
+            try { sessionStorage.removeItem('eg_teacher_pin'); } catch (e) {}
+            if (!silentFallback) document.getElementById('loginError').textContent = (res && res.error) || 'รหัส PIN ไม่ถูกต้อง';
+            showView('loginView');
+            return;
+          }
+          state.pin = pin;
+          try { sessionStorage.setItem('eg_teacher_pin', pin); } catch (e) {}
+          state.rooms = res.rooms || [];
+          state.sheetUrl = res.sheetUrl || '';
+          state.isDefaultPin = Boolean(res.isDefaultPin);
+          applyDashboardData(res.stats);
+          showView('dashboardView');
+          startTeacherPolling();
+        })
+        .catch(err => {
+          showLoading(false);
+          const msg = 'เชื่อมต่อเซิร์ฟเวอร์ไม่ได้: ' + (err.message || err);
+          if (!silentFallback) document.getElementById('loginError').textContent = msg;
+          showToast(msg, 'error');
+          if (!state.pin) showView('loginView');
+        });
+    }
+
+    function startTeacherPolling() {
+      stopTeacherPolling();
+      state.teacherPollId = setInterval(() => {
+        if (!state.pin || student.inExam || student.isPreview || state.teacherPollInFlight) return;
+        const lockedModalOpen = !document.getElementById('lockedModal').classList.contains('hidden');
+        if (lockedModalOpen) loadLockedSessions(true);
+        else refreshDashboardSilent(false);
+      }, 10000);
+    }
+
+    function stopTeacherPolling() {
+      if (state.teacherPollId) { clearInterval(state.teacherPollId); state.teacherPollId = null; }
+    }
+
+    function refreshDashboardSilent(showFeedback) {
+      if (!state.pin || state.teacherPollInFlight) return;
+      state.teacherPollInFlight = true;
+      callApi('getDashboardData', state.pin)
+        .then(res => {
+          state.teacherPollInFlight = false;
+          if (!res || !res.ok) {
+            if (showFeedback) showToast((res && res.error) || 'รีเฟรชไม่สำเร็จ', 'error');
+            return;
+          }
+          state.rooms = res.rooms || [];
+          if (res.sheetUrl) state.sheetUrl = res.sheetUrl;
+          applyDashboardData(res.stats);
+          if (showFeedback) showToast('อัปเดตตัวเลขล่าสุดแล้ว', 'success');
+        })
+        .catch(err => {
+          state.teacherPollInFlight = false;
+          if (showFeedback) showToast('เกิดข้อผิดพลาด: ' + (err.message || err), 'error');
+        });
+    }
+
+    function applyDashboardData(stats) {
+      if (stats) state.stats = stats;
+      const sheetBtn = document.getElementById('openSheetBtn');
+      sheetBtn.href = state.sheetUrl || '#';
+      sheetBtn.classList.toggle('hidden', !state.sheetUrl);
+      document.getElementById('defaultPinBanner').classList.toggle('hidden', !state.isDefaultPin);
+      document.getElementById('notDeployedBanner').classList.toggle('hidden', Boolean(state.webAppUrl));
+
+      const lockedTotal = state.rooms.length > 0 ? (state.stats.totalLocked || 0) : 0;
+      const badge = document.getElementById('lockedBadgeCount');
+      const navBtn = document.getElementById('lockedNavBtn');
+      badge.textContent = lockedTotal;
+      badge.classList.toggle('hidden', lockedTotal <= 0);
+      navBtn.classList.toggle('btn-lock-active', lockedTotal > 0);
+      navBtn.classList.toggle('btn-secondary', lockedTotal <= 0);
+
+      populateRoomFilters();
+      renderTopStats();
+      renderRoomCards();
+    }
+
+    function populateRoomFilters() {
+      const validIds = new Set(state.rooms.map(r => r.id));
+      const opts = state.rooms.map(r => `<option value="${escapeHtml(r.id)}">${escapeHtml(r.title)} (${escapeHtml(r.id)})</option>`).join('');
+      [['statsRoomFilter','รวมทุกห้องสอบที่มีอยู่'], ['logRoomFilter','ทุกห้องสอบ'], ['lockedRoomFilter','ทุกห้องสอบ']].forEach(([id, firstLabel]) => {
+        const sel = document.getElementById(id);
+        if (!sel) return;
+        const cur = sel.value;
+        sel.innerHTML = `<option value="">${firstLabel}</option>` + opts;
+        sel.value = validIds.has(cur) ? cur : '';
+      });
+    }
+
+    function renderTopStats() {
+      const selectedId = document.getElementById('statsRoomFilter')?.value || '';
+      const rm = selectedId ? state.rooms.find(r => r.id === selectedId) : null;
+      if (rm) {
+        const s = rm.stats || emptyRoomStats();
+        document.getElementById('statTotalRoomsLabel').textContent = 'ห้องสอบที่เลือก';
+        document.getElementById('statActiveRoomsLabel').textContent = 'สถานะห้องสอบ';
+        document.getElementById('statAttemptsLabel').textContent = 'เข้าสอบ (ห้องนี้)';
+        document.getElementById('statViolationsLabel').textContent = 'แจ้งเตือน (ห้องนี้)';
+        document.getElementById('statTotalRooms').textContent = '1';
+        document.getElementById('statActiveRooms').textContent = rm.isActive ? 'เปิดสอบ' : 'ปิด';
+        document.getElementById('statActiveRooms').style.color = rm.isActive ? 'var(--emerald)' : 'var(--text-muted)';
+        document.getElementById('statAttempts').textContent = s.attempts;
+        document.getElementById('statViolations').textContent = s.violations;
+      } else {
+        const has = state.rooms.length > 0;
+        document.getElementById('statTotalRoomsLabel').textContent = 'ห้องสอบทั้งหมด';
+        document.getElementById('statActiveRoomsLabel').textContent = 'กำลังเปิดรับสอบ';
+        document.getElementById('statAttemptsLabel').textContent = 'จำนวนครั้งเข้าสอบ';
+        document.getElementById('statViolationsLabel').textContent = 'เหตุการณ์แจ้งเตือน';
+        document.getElementById('statTotalRooms').textContent = has ? state.stats.totalRooms : 0;
+        document.getElementById('statActiveRooms').textContent = has ? state.stats.activeRooms : 0;
+        document.getElementById('statActiveRooms').style.color = 'var(--emerald)';
+        document.getElementById('statAttempts').textContent = has ? state.stats.totalAttempts : 0;
+        document.getElementById('statViolations').textContent = has ? state.stats.totalViolations : 0;
+      }
+    }
+
+    function buildViolationBreakdownHtml(s) {
+      if (!s || !s.violations) return '';
+      const chips = [];
+      if (s.tabSwitch > 0) chips.push(`<span class="mini-chip">สลับแท็บ ${s.tabSwitch}</span>`);
+      if (s.exitFullscreen > 0) chips.push(`<span class="mini-chip">ออกเต็มจอ ${s.exitFullscreen}</span>`);
+      if (s.mouseLeave > 0) chips.push(`<span class="mini-chip">เมาส์หลุดจอ ${s.mouseLeave}</span>`);
+      if (s.dualMonitor > 0) chips.push(`<span class="mini-chip">พบ 2 จอ ${s.dualMonitor}</span>`);
+      if (s.disqualified > 0) chips.push(`<span class="mini-chip danger">หมดเวลาออกนอกเว็บ ${s.disqualified}</span>`);
+      return chips.length ? `<div class="room-alert-breakdown">${chips.join('')}</div>` : '';
+    }
+
+    function renderRoomCards() {
+      const container = document.getElementById('roomsContainer');
+      const empty = document.getElementById('roomsEmpty');
+      if (!state.rooms.length) { container.innerHTML = ''; empty.classList.remove('hidden'); return; }
+      empty.classList.add('hidden');
+      container.innerHTML = state.rooms.map(rm => {
+        const s = rm.stats || emptyRoomStats();
+        const lockedStrip = s.lockedNow > 0
+          ? `<div class="room-locked-strip">
+               <span>🔒 รอครูปลดล็อก ${s.lockedNow} เครื่อง</span>
+               <button type="button" class="btn btn-danger btn-sm" onclick="openLockedModal('${escapeHtml(rm.id)}')">จัดการปลดล็อก</button>
+             </div>`
+          : '';
+        return `
+          <div class="room-card">
+            <div class="room-head">
+              <div>
+                <div class="room-title">${escapeHtml(rm.title)}</div>
+                <span class="room-code">${escapeHtml(rm.id)}</span>
+              </div>
+              <label class="switch switch-emerald" title="เปิด/ปิดรับการสอบ">
+                <input type="checkbox" ${rm.isActive ? 'checked' : ''} onchange="handleToggleRoom('${escapeHtml(rm.id)}', this.checked)">
+                <span class="slider"></span>
+              </label>
+            </div>
+            <div class="badges">
+              ${rm.isActive ? '<span class="badge badge-emerald">● เปิดรับสอบ</span>' : '<span class="badge badge-slate">ปิดชั่วคราว</span>'}
+              <span class="badge">⏱ ${rm.examMinutes} นาที</span>
+              <span class="badge">🛡 ออกนอกเว็บ ${rm.awaySeconds} วิ</span>
+              ${rm.strictFullscreen ? '<span class="badge badge-amber">ออกเต็มจอหักทันที</span>' : '<span class="badge">ออกเต็มจอขึ้นเตือน</span>'}
+              ${rm.antiDualMonitor ? '<span class="badge badge-indigo">ป้องกัน 2 จอ</span>' : ''}
+            </div>
+            ${lockedStrip}
+            <div class="room-stats-box">
+              <div class="room-stat-item">
+                <span class="room-stat-label">เข้าสอบ</span>
+                <span class="room-stat-value attempt">${s.attempts} ครั้ง</span>
+              </div>
+              <button type="button" class="room-stat-item room-stat-btn ${s.violations > 0 ? 'has-alert' : ''}" onclick="openLogModal('${escapeHtml(rm.id)}')" title="ดูแจ้งเตือนเฉพาะห้องสอบนี้">
+                <span class="room-stat-label">แจ้งเตือน</span>
+                <span class="room-stat-value ${s.violations > 0 ? 'alert' : 'clean'}">${s.violations} ครั้ง</span>
+              </button>
+            </div>
+            ${buildViolationBreakdownHtml(s)}
+            <div class="room-actions">
+              <button type="button" class="btn btn-primary btn-sm" onclick="copyRoomLink('${escapeHtml(rm.id)}')">คัดลอกลิงก์</button>
+              <button type="button" class="btn btn-secondary btn-sm" onclick="openQrModal('${escapeHtml(rm.id)}')">QR</button>
+              <button type="button" class="btn btn-teal btn-sm" onclick="previewRoom('${escapeHtml(rm.id)}')">ทดสอบ</button>
+              <button type="button" class="btn btn-secondary btn-sm" onclick="openLogModal('${escapeHtml(rm.id)}')">Log</button>
+              <button type="button" class="btn btn-secondary btn-sm" onclick="openRoomModal('${escapeHtml(rm.id)}')">แก้ไข</button>
+              <button type="button" class="btn btn-danger-soft btn-sm" onclick="confirmDeleteRoom('${escapeHtml(rm.id)}')">ลบ</button>
+            </div>
+          </div>`;
+      }).join('');
+    }
+
+    function handleLogout() {
+      stopTeacherPolling();
+      state.pin = ''; state.rooms = []; state.lockedSessions = []; state.logs = [];
+      state.stats = { totalRooms: 0, activeRooms: 0, totalAttempts: 0, totalViolations: 0, totalLocked: 0, byRoom: {} };
+      try { sessionStorage.removeItem('eg_teacher_pin'); } catch (e) {}
+      document.getElementById('loginPinInput').value = '';
+      document.getElementById('loginError').textContent = '';
+      showView('loginView');
+    }
+
+    /* ===== Teacher Locked Screens & Remote Unlock ===== */
+    function openLockedModal(roomId) {
+      populateRoomFilters();
+      document.getElementById('lockedRoomFilter').value = roomId || '';
+      openModal('lockedModal');
+      loadLockedSessions(false);
+    }
+
+    function loadLockedSessions(silent) {
+      if (!state.pin) return;
+      const filterId = document.getElementById('lockedRoomFilter').value;
+      if (!silent) document.getElementById('lockedMetaInfo').textContent = 'กำลังโหลดรายการ...';
+      state.teacherPollInFlight = true;
+      callApi('getLockedSessions', state.pin, filterId)
+        .then(res => {
+          state.teacherPollInFlight = false;
+          if (!res || !res.ok) {
+            if (!silent) {
+              document.getElementById('lockedMetaInfo').textContent = 'โหลดไม่สำเร็จ';
+              showToast((res && res.error) || 'โหลดรายการหน้าจอไม่สำเร็จ', 'error');
+            }
+            return;
+          }
+          state.lockedSessions = res.locked || [];
+          if (res.rooms) state.rooms = res.rooms;
+          if (res.stats) applyDashboardData(res.stats);
+          renderLockedTable();
+        })
+        .catch(err => {
+          state.teacherPollInFlight = false;
+          if (!silent) {
+            document.getElementById('lockedMetaInfo').textContent = 'เกิดข้อผิดพลาดในการเชื่อมต่อ';
+            showToast('เกิดข้อผิดพลาด: ' + (err.message || err), 'error');
+          }
+        });
+    }
+
+    function renderLockedTable() {
+      const tbody = document.getElementById('lockedTableBody');
+      const rows = state.lockedSessions;
+      document.getElementById('lockedMetaInfo').textContent = `รอปลดล็อก ${rows.length} เครื่อง (อัปเดตอัตโนมัติทุก 10 วิ)`;
+      if (!rows.length) {
+        tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;padding:28px;color:var(--text-muted);">ยังไม่มีหน้าจอนักเรียนที่ถูกล็อกในขณะนี้</td></tr>';
+        return;
+      }
+      tbody.innerHTML = rows.map(s => `
+        <tr>
+          <td>${escapeHtml(s.lockedAt || '-')}</td>
+          <td><span class="room-code" style="margin-top:0;">${escapeHtml(s.sessionId)}</span></td>
+          <td>${escapeHtml(s.roomTitle)}</td>
+          <td><strong>${escapeHtml(s.studentId)}</strong> — ${escapeHtml(s.studentName)}</td>
+          <td>${escapeHtml(s.studentClass)}</td>
+          <td>${s.unlockCount} ครั้ง</td>
+          <td>
+            <span class="otp-pill">${escapeHtml(s.unlockCode || '-')}</span>
+            <button type="button" class="btn btn-secondary btn-sm" style="margin-left:4px;padding:3px 7px;" onclick="copyText('${escapeHtml(s.unlockCode)}','คัดลอกรหัส OTP แล้ว')">คัดลอก</button>
+          </td>
+          <td>
+            <div style="display:flex;gap:5px;">
+              <button type="button" class="btn btn-emerald btn-sm" onclick="handleRemoteUnlock('${escapeHtml(s.sessionId)}')">ปลดล็อกเครื่องนี้</button>
+              <button type="button" class="btn btn-secondary btn-sm" onclick="handleRegenOtp('${escapeHtml(s.sessionId)}')">สุ่ม OTP ใหม่</button>
+            </div>
+          </td>
+        </tr>`).join('');
+    }
+
+    function handleRemoteUnlock(sessionId) {
+      showLoading(true, 'กำลังปลดล็อกหน้าจอ ' + sessionId + '...');
+      callApi('remoteUnlockSession', state.pin, sessionId)
+        .then(res => {
+          showLoading(false);
+          if (!res || !res.ok) return showToast((res && res.error) || 'ปลดล็อกไม่สำเร็จ', 'error');
+          const filterId = document.getElementById('lockedRoomFilter').value;
+          state.lockedSessions = (res.locked || []).filter(s => !filterId || s.roomId === filterId);
+          if (res.rooms) state.rooms = res.rooms;
+          if (res.stats) applyDashboardData(res.stats);
+          renderLockedTable();
+          showToast('ปลดล็อกหน้าจอ ' + sessionId + ' เรียบร้อย (รหัส OTP เดิมถูกยกเลิกแล้ว)', 'success');
+        })
+        .catch(err => { showLoading(false); showToast('เกิดข้อผิดพลาด: ' + (err.message || err), 'error'); });
+    }
+
+    function handleRegenOtp(sessionId) {
+      showLoading(true, 'กำลังสุ่มรหัส OTP ใหม่...');
+      callApi('regenerateSessionOtp', state.pin, sessionId)
+        .then(res => {
+          showLoading(false);
+          if (!res || !res.ok) return showToast((res && res.error) || 'สุ่มรหัสไม่สำเร็จ', 'error');
+          const filterId = document.getElementById('lockedRoomFilter').value;
+          state.lockedSessions = (res.locked || []).filter(s => !filterId || s.roomId === filterId);
+          if (res.rooms) state.rooms = res.rooms;
+          if (res.stats) applyDashboardData(res.stats);
+          renderLockedTable();
+          showToast('สุ่มรหัส OTP ใหม่แล้ว: ' + res.newOtp, 'success');
+        })
+        .catch(err => { showLoading(false); showToast('เกิดข้อผิดพลาด: ' + (err.message || err), 'error'); });
+    }
+
+    /* ===== Room CRUD ===== */
+    function openRoomModal(roomId) {
+      document.getElementById('roomForm').reset();
+      const rm = roomId ? state.rooms.find(r => r.id === roomId) : null;
+      document.getElementById('roomModalHeading').textContent = rm ? 'แก้ไขห้องสอบ' : 'สร้างห้องสอบใหม่';
+      document.getElementById('rmId').value = rm ? rm.id : '';
+      document.getElementById('rmTitle').value = rm ? rm.title : '';
+      document.getElementById('rmFormUrl').value = rm ? rm.formUrl : '';
+      document.getElementById('rmMinutes').value = rm ? rm.examMinutes : 45;
+      document.getElementById('rmAwaySeconds').value = rm ? rm.awaySeconds : 20;
+      document.getElementById('rmStrictFs').checked = rm ? rm.strictFullscreen : false;
+      document.getElementById('rmAntiDual').checked = rm ? rm.antiDualMonitor : false;
+      document.getElementById('rmActive').checked = rm ? rm.isActive : true;
+      previewFormUrlHint();
+      openModal('roomModal');
+    }
+
+    function previewFormUrlHint() {
+      const val = document.getElementById('rmFormUrl').value.trim();
+      const helper = document.getElementById('rmUrlHelper');
+      helper.className = 'form-helper';
+      if (!val) { helper.textContent = 'ระบบจะปรับเป็นโหมดฝังหน้าเว็บให้อัตโนมัติ (ห้ามใช้ฟอร์มที่มีคำถามอัปโหลดไฟล์)'; return; }
+      if (/^https?:\/\/forms\.gle\//i.test(val)) { helper.className = 'form-helper error'; helper.textContent = '⚠️ กรุณาเปิดลิงก์ forms.gle เพื่อคัดลอกลิงก์เต็มรูปแบบ (docs.google.com/forms/d/e/.../viewform)'; return; }
+      if (/^https?:\/\/docs\.google\.com\/forms\//i.test(val)) { helper.className = 'form-helper ok'; helper.textContent = '✓ ลิงก์ Google Form ใช้งานได้ ระบบจะแปลงเป็น ?embedded=true ให้เมื่อบันทึก'; return; }
+      helper.className = 'form-helper error'; helper.textContent = '⚠️ กรุณาใช้ลิงก์ที่ขึ้นต้นด้วย https://docs.google.com/forms/';
+    }
+
+    function handleSaveRoom(e) {
+      e.preventDefault();
+      const btn = document.getElementById('rmSaveBtn');
+      btn.disabled = true; btn.textContent = 'กำลังบันทึก...';
+      callApi('saveRoom', state.pin, {
+        id: document.getElementById('rmId').value.trim(),
+        title: document.getElementById('rmTitle').value.trim(),
+        formUrl: document.getElementById('rmFormUrl').value.trim(),
+        examMinutes: Number(document.getElementById('rmMinutes').value),
+        awaySeconds: Number(document.getElementById('rmAwaySeconds').value),
+        strictFullscreen: document.getElementById('rmStrictFs').checked,
+        antiDualMonitor: document.getElementById('rmAntiDual').checked,
+        isActive: document.getElementById('rmActive').checked
+      })
+        .then(res => {
+          btn.disabled = false; btn.textContent = 'บันทึกห้องสอบ';
+          if (!res || !res.ok) return showToast((res && res.error) || 'บันทึกไม่สำเร็จ', 'error');
+          state.rooms = res.rooms || [];
+          applyDashboardData(res.stats);
+          closeModal('roomModal');
+          showToast('บันทึกห้องสอบเรียบร้อยแล้ว', 'success');
+        })
+        .catch(err => {
+          btn.disabled = false; btn.textContent = 'บันทึกห้องสอบ';
+          showToast('เกิดข้อผิดพลาด: ' + (err.message || err), 'error');
+        });
+    }
+
+    function handleToggleRoom(roomId, checked) {
+      callApi('toggleRoomStatus', state.pin, roomId, checked)
+        .then(res => {
+          if (!res || !res.ok) { showToast((res && res.error) || 'อัปเดตสถานะไม่สำเร็จ', 'error'); fetchDashboard(state.pin, false); return; }
+          state.rooms = res.rooms || [];
+          applyDashboardData(res.stats);
+          showToast(checked ? 'เปิดรับการสอบแล้ว' : 'ปิดรับการสอบชั่วคราวแล้ว', 'success');
+        })
+        .catch(err => { showToast('เกิดข้อผิดพลาด: ' + (err.message || err), 'error'); fetchDashboard(state.pin, false); });
+    }
+
+    function confirmDeleteRoom(roomId) {
+      const rm = state.rooms.find(r => r.id === roomId);
+      if (!rm) return;
+      openConfirmDialog(
+        'ลบห้องสอบ',
+        'ต้องการลบห้องสอบ "' + rm.title + '" ใช่หรือไม่? ประวัติ Log, หน้าจอที่รอปลดล็อก และตัวเลขแจ้งเตือนของห้องนี้จะถูกลบและคืนค่าเป็น 0',
+        () => {
+          showLoading(true, 'กำลังลบห้องสอบและล้างสถิติ...');
+          callApi('deleteRoom', state.pin, roomId)
+            .then(res => {
+              showLoading(false);
+              if (!res || !res.ok) return showToast((res && res.error) || 'ลบไม่สำเร็จ', 'error');
+              state.rooms = res.rooms || [];
+              applyDashboardData(res.stats);
+              showToast('ลบห้องสอบและคืนค่าแจ้งเตือนเป็น 0 แล้ว', 'success');
+            })
+            .catch(err => { showLoading(false); showToast('เกิดข้อผิดพลาด: ' + (err.message || err), 'error'); });
+        }
+      );
+    }
+
+    const copyRoomLink = roomId => {
+      const link = getStudentLink(roomId);
+      if (!link) return showToast('กรุณาเปิดผ่าน URL ของ GitHub Pages เพื่อคัดลอกลิงก์สอบ', 'error');
+      copyText(link, 'คัดลอกลิงก์สอบสำหรับนักเรียนแล้ว');
+    };
+    const openGuideModal = () => openModal('guideModal');
+
+    function openQrModal(roomId) {
+      const rm = state.rooms.find(r => r.id === roomId);
+      if (!rm) return;
+      const url = getStudentLink(roomId);
+      if (!url) return showToast('กรุณาเปิดผ่าน URL ของ GitHub Pages เพื่อสร้าง QR Code', 'error');
+      state.qrCurrentUrl = url;
+      document.getElementById('qrTitle').textContent = rm.title;
+      document.getElementById('qrCodeId').textContent = rm.id;
+      document.getElementById('qrUrlText').textContent = url;
+      document.getElementById('qrImage').src = 'https://api.qrserver.com/v1/create-qr-code/?size=240x240&data=' + encodeURIComponent(url);
+      openModal('qrModal');
+    }
+
+    /* ===== Change Teacher Login PIN ===== */
+    function openChangePinModal() {
+      ['oldPinInput','newPinInput','confirmPinInput'].forEach(id => document.getElementById(id).value = '');
+      openModal('changePinModal');
+    }
+
+    function handleChangePin(e) {
+      e.preventDefault();
+      const oldPin = document.getElementById('oldPinInput').value.trim();
+      const newPin = document.getElementById('newPinInput').value.trim();
+      if (newPin !== document.getElementById('confirmPinInput').value.trim()) {
+        return showToast('รหัส PIN ใหม่และช่องยืนยันไม่ตรงกัน', 'error');
+      }
+      showLoading(true, 'กำลังเปลี่ยนรหัส PIN เข้าระบบครู...');
+      callApi('changeTeacherPin', oldPin, newPin)
+        .then(res => {
+          showLoading(false);
+          if (!res || !res.ok) return showToast((res && res.error) || 'เปลี่ยนรหัสไม่สำเร็จ', 'error');
+          state.pin = newPin; state.isDefaultPin = Boolean(res.isDefaultPin);
+          try { sessionStorage.setItem('eg_teacher_pin', newPin); } catch (err) {}
+          document.getElementById('defaultPinBanner').classList.toggle('hidden', !state.isDefaultPin);
+          closeModal('changePinModal');
+          showToast('เปลี่ยนรหัส PIN เข้าระบบครูสำเร็จแล้ว', 'success');
+        })
+        .catch(err => { showLoading(false); showToast('เกิดข้อผิดพลาด: ' + (err.message || err), 'error'); });
+    }
+
+    /* ===== Logs ===== */
+    function openLogModal(roomId) {
+      populateRoomFilters();
+      document.getElementById('logRoomFilter').value = roomId || '';
+      document.getElementById('logSearchInput').value = '';
+      openModal('logModal');
+      loadLogsData();
+    }
+
+    function renderLogRoomSummary() {
+      const box = document.getElementById('logRoomSummary');
+      const filterId = document.getElementById('logRoomFilter').value;
+      if (filterId) {
+        const rm = state.rooms.find(r => r.id === filterId);
+        const s = (rm && rm.stats) || emptyRoomStats();
+        box.innerHTML = `<span class="badge badge-indigo">เข้าสอบ ${s.attempts} ครั้ง</span><span class="badge ${s.violations > 0 ? 'badge-danger' : 'badge-emerald'}">แจ้งเตือน ${s.violations} ครั้ง</span>${buildViolationBreakdownHtml(s)}`;
+      } else {
+        const has = state.rooms.length > 0;
+        let html = `<span class="badge badge-indigo">รวมห้องที่มีอยู่ • เข้าสอบ ${has ? state.stats.totalAttempts : 0} ครั้ง</span><span class="badge ${(has && state.stats.totalViolations > 0) ? 'badge-danger' : 'badge-emerald'}">แจ้งเตือน ${has ? state.stats.totalViolations : 0} ครั้ง</span>`;
+        if (state.lastLogOrphanCount > 0) html += `<span class="badge badge-slate">พบ Log เก่าของห้องที่ถูกลบ ${state.lastLogOrphanCount} รายการ (ไม่นับในแดชบอร์ด)</span>`;
+        box.innerHTML = html;
+      }
+    }
+
+    function loadLogsData() {
+      const filterId = document.getElementById('logRoomFilter').value;
+      document.getElementById('logMetaInfo').textContent = 'กำลังโหลด Log จาก Google Sheets...';
+      document.getElementById('logTableBody').innerHTML = '';
+      callApi('getLogs', state.pin, filterId)
+        .then(res => {
+          if (!res || !res.ok) {
+            document.getElementById('logMetaInfo').textContent = 'โหลด Log ไม่สำเร็จ';
+            return showToast((res && res.error) || 'โหลด Log ไม่สำเร็จ', 'error');
+          }
+          state.logs = res.logs || [];
+          state.lastLogOrphanCount = res.orphanCount || 0;
+          if (res.rooms) state.rooms = res.rooms;
+          if (res.stats) applyDashboardData(res.stats);
+          renderLogRoomSummary();
+          document.getElementById('logMetaInfo').textContent = 'พบทั้งหมด ' + res.totalCount + ' รายการ (แสดงล่าสุดไม่เกิน 1,000 รายการ)';
+          renderLogsTable();
+        })
+        .catch(err => {
+          document.getElementById('logMetaInfo').textContent = 'เชื่อมต่อเซิร์ฟเวอร์ไม่ได้';
+          showToast('เกิดข้อผิดพลาด: ' + (err.message || err), 'error');
+        });
+    }
+
+    function getFilteredLogs() {
+      const q = document.getElementById('logSearchInput').value.trim().toLowerCase();
+      if (!q) return state.logs;
+      return state.logs.filter(l => {
+        const lbl = (EVENT_LABELS[l.eventType] && EVENT_LABELS[l.eventType].text) || l.eventType;
+        return [l.studentName, l.studentId, l.studentClass, l.roomTitle, lbl, l.detail].some(v => String(v).toLowerCase().includes(q));
+      });
+    }
+
+    function renderLogsTable() {
+      const tbody = document.getElementById('logTableBody');
+      const rows = getFilteredLogs();
+      if (!rows.length) {
+        tbody.innerHTML = '<tr><td colspan="9" style="text-align:center;padding:24px;color:var(--text-muted);">ยังไม่มีข้อมูล Log</td></tr>';
+        return;
+      }
+      tbody.innerHTML = rows.map(l => {
+        const meta = EVENT_LABELS[l.eventType] || { text: l.eventType, cls: 'badge-slate' };
+        return `<tr>
+          <td>${escapeHtml(l.timestamp)}</td>
+          <td>${escapeHtml(l.roomTitle)}${l.isOrphan ? ' <span class="badge badge-slate">ห้องถูกลบแล้ว</span>' : ''}</td>
+          <td>${escapeHtml(l.studentId)}</td>
+          <td>${escapeHtml(l.studentName)}</td>
+          <td>${escapeHtml(l.studentClass)}</td>
+          <td><span class="badge ${meta.cls}">${escapeHtml(meta.text)}</span></td>
+          <td>${l.awayDurationSec ? escapeHtml(l.awayDurationSec) : '-'}</td>
+          <td>${l.remainingAwaySec !== '' ? escapeHtml(l.remainingAwaySec) : '-'}</td>
+          <td class="detail-cell">${escapeHtml(l.detail)}</td>
+        </tr>`;
+      }).join('');
+    }
+
+    function csvEscapeCell(val) {
+      let s = String(val ?? '');
+      if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
+      return '"' + s.replace(/"/g, '""') + '"';
+    }
+
+    function exportLogsCsv() {
+      const rows = getFilteredLogs();
+      if (!rows.length) return showToast('ไม่มีข้อมูลสำหรับส่งออก', 'error');
+      const headers = ['วัน-เวลา','รหัสห้อง','ชื่อห้องสอบ','รหัสนักเรียน','ชื่อ-นามสกุล','ห้อง/ชั้น','เหตุการณ์','เวลาออกนอกเว็บ(วิ)','เวลาสะสมเหลือ(วิ)','รายละเอียด'];
+      const lines = [headers.map(csvEscapeCell).join(',')];
+      rows.forEach(l => {
+        const label = (EVENT_LABELS[l.eventType] && EVENT_LABELS[l.eventType].text) || l.eventType;
+        lines.push([l.timestamp, l.roomId, l.roomTitle, l.studentId, l.studentName, l.studentClass, label, l.awayDurationSec, l.remainingAwaySec, l.detail].map(csvEscapeCell).join(','));
+      });
+      const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = 'ExamGuard_Log_' + (document.getElementById('logRoomFilter').value || 'ALL') + '.csv';
+      document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+      showToast('ดาวน์โหลดไฟล์ CSV เรียบร้อยแล้ว', 'success');
+    }
+
+    function handleClearLogs() {
+      const filterId = document.getElementById('logRoomFilter').value;
+      const msg = filterId ? 'ต้องการล้าง Log เฉพาะห้องรหัส "' + filterId + '" ทั้งหมดใช่หรือไม่?' : 'ต้องการล้าง Log ของทุกห้องสอบทั้งหมดใช่หรือไม่?';
+      openConfirmDialog('ยืนยันการล้าง Log', msg, () => {
+        showLoading(true, 'กำลังล้าง Log...');
+        callApi('clearLogs', state.pin, filterId)
+          .then(res => {
+            showLoading(false);
+            if (!res || !res.ok) return showToast((res && res.error) || 'ล้าง Log ไม่สำเร็จ', 'error');
+            state.logs = []; state.lastLogOrphanCount = 0;
+            if (res.rooms) state.rooms = res.rooms;
+            if (res.stats) applyDashboardData(res.stats);
+            renderLogRoomSummary(); renderLogsTable();
+            document.getElementById('logMetaInfo').textContent = 'ล้าง Log เรียบร้อยแล้ว';
+            showToast('ล้าง Log เรียบร้อยแล้ว', 'success');
+          })
+          .catch(err => { showLoading(false); showToast('เกิดข้อผิดพลาด: ' + (err.message || err), 'error'); });
+      });
+    }
+
+    /* ===== Student Mode ===== */
+    function previewRoom(roomId) {
+      const rm = state.rooms.find(r => r.id === roomId);
+      if (!rm) return;
+      student.isPreview = true;
+      setupLobbyView({ ...rm, isActive: true });
+    }
+
+    function exitPreviewMode() {
+      cleanupStudentTimers(); exitFullscreenSafe();
+      student.inExam = false; student.isPreview = false; student.sessionId = ''; student.previewOtp = '';
+      document.getElementById('examIframe').src = 'about:blank';
+      document.getElementById('securityOverlay').classList.add('hidden');
+      showView('dashboardView');
+    }
+
+    function showLobbyError(titleText, subText) {
+      document.getElementById('lobbyRoomTitle').textContent = 'ไม่สามารถเข้าห้องสอบได้';
+      document.getElementById('lobbyClosedTitle').textContent = titleText;
+      document.getElementById('lobbyClosedSub').textContent = subText || 'กรุณาติดต่อครูผู้คุมสอบ';
+      document.getElementById('lobbyFormArea').classList.add('hidden');
+      document.getElementById('lobbyClosedBox').classList.remove('hidden');
+      showView('lobbyView');
+    }
+
+    function loadStudentRoom(roomId, isPreview) {
+      showLoading(true, 'กำลังเข้าสู่ห้องสอบ...');
+      callApi('getPublicExamData', roomId)
+        .then(res => {
+          showLoading(false);
+          if (!res || !res.ok) {
+            showLobbyError((res && res.error) || 'ไม่พบห้องสอบ', 'กรุณาตรวจสอบลิงก์หรือติดต่อครูผู้คุมสอบ');
+            return;
+          }
+          student.isPreview = isPreview;
+          setupLobbyView(res.room);
+        })
+        .catch(err => {
+          showLoading(false);
+          showLobbyError('เชื่อมต่อระบบไม่สำเร็จ', err.message || String(err));
+        });
+    }
+
+    function setupLobbyView(room) {
+      student.room = room;
+      document.getElementById('previewBadge').classList.toggle('hidden', !student.isPreview);
+      document.getElementById('previewExitTopBtn').classList.toggle('hidden', !student.isPreview);
+      document.getElementById('finishBackPreviewBtn').classList.toggle('hidden', !student.isPreview);
+      document.getElementById('lobbyRoomTitle').textContent = room.title;
+
+      if (!room.isActive) {
+        document.getElementById('lobbyClosedTitle').textContent = 'ห้องสอบนี้ยังไม่เปิดรับคำตอบ หรือปิดรับแล้ว';
+        document.getElementById('lobbyClosedSub').textContent = 'กรุณาติดต่อครูผู้คุมสอบ';
+        document.getElementById('lobbyFormArea').classList.add('hidden');
+        document.getElementById('lobbyClosedBox').classList.remove('hidden');
+        showView('lobbyView'); return;
+      }
+
+      document.getElementById('lobbyClosedBox').classList.add('hidden');
+      document.getElementById('lobbyFormArea').classList.remove('hidden');
+      document.getElementById('lobbyBadges').innerHTML = `
+        <span class="badge badge-indigo">รหัส: ${escapeHtml(room.id)}</span>
+        <span class="badge">⏱ ${room.examMinutes} นาที</span>
+        <span class="badge">🛡 ออกนอกเว็บได้ ${room.awaySeconds} วิ</span>`;
+
+      const rules = [
+        `เวลาทำข้อสอบทั้งหมด ${room.examMinutes} นาที เมื่อหมดเวลาหน้าสอบจะปิดอัตโนมัติ`,
+        `ห้ามสลับแท็บ, ย่อหน้าต่าง, หรือกด Alt+Tab (เวลาออกนอกเว็บสะสมรวม ${room.awaySeconds} วินาที)`,
+        room.strictFullscreen ? 'เมื่อออกจากเต็มจอ (Esc) ระบบจะบังข้อสอบและเริ่มหักเวลาทันที' : 'เมื่อออกจากเต็มจอ (Esc) ระบบจะขึ้นเตือนบังข้อสอบจนกว่าจะกลับเข้าสู่เต็มจอ',
+        'หากหมดเวลาออกนอกเว็บ ครูสามารถกดปลดล็อกทางไกลให้ได้ทันที หรือให้รหัส OTP 6 หลักแบบใช้ครั้งเดียวเฉพาะหน้าจอนี้',
+        'เมื่อทำเสร็จใน Google Form ต้องกดปุ่ม "ส่ง" (Submit) ในฟอร์มก่อนกดปุ่มเสร็จสิ้น'
+      ];
+      if (room.antiDualMonitor) rules.push('เปิดโหมดป้องกันคอม 2 จอ: เลื่อนเมาส์ออกนอกขอบหน้าต่างเกิน 1.5 วิจะเริ่มหักเวลา');
+      document.getElementById('lobbyRulesList').innerHTML = rules.map(r => `<li>${escapeHtml(r)}</li>`).join('');
+      document.getElementById('lobbyDualAlert').classList.toggle('hidden', !(room.antiDualMonitor && window.screen && window.screen.isExtended === true));
+
+      if (student.isPreview) {
+        document.getElementById('stuId').value = 'TEST01';
+        document.getElementById('stuClass').value = 'TEST';
+        document.getElementById('stuName').value = 'บัญชีทดสอบ (ครู)';
+        document.getElementById('stuAcceptRules').checked = true;
+      }
+      showView('lobbyView');
+    }
+
+    function sendStudentLog(eventType, awayDurationSec, detail) {
+      if (student.isPreview || !student.room) return;
+      callApi('logExamEvent', {
+        sessionId: student.sessionId, roomId: student.room.id,
+        studentId: student.id, studentName: student.name, studentClass: student.klass,
+        eventType, awayDurationSec: Math.max(0, Math.round(awayDurationSec || 0)),
+        remainingAwaySec: Math.max(0, Math.round(student.awayRemainingSec)), detail: detail || ''
+      }).catch(() => {});
+    }
+
+    function startStudentExam(e) {
+      e.preventDefault();
+      if (!student.room || !student.room.embedUrl) return showToast('ไม่พบลิงก์ Google Form ของห้องสอบนี้', 'error');
+
+      student.id = document.getElementById('stuId').value.trim();
+      student.klass = document.getElementById('stuClass').value.trim();
+      student.name = document.getElementById('stuName').value.trim();
+
+      if (student.isPreview) {
+        beginActiveExamSession('SSTEST01', student.room.awaySeconds);
+        return;
+      }
+
+      const btn = document.getElementById('lobbyStartBtn');
+      btn.disabled = true; btn.textContent = 'กำลังเข้าสู่ห้องสอบ...';
+      callApi('startStudentSession', {
+        roomId: student.room.id, studentId: student.id,
+        studentName: student.name, studentClass: student.klass
+      })
+        .then(res => {
+          btn.disabled = false; btn.textContent = 'เริ่มทำข้อสอบ';
+          if (!res || !res.ok) return showToast((res && res.error) || 'เริ่มห้องสอบไม่สำเร็จ', 'error');
+          beginActiveExamSession(res.sessionId, res.awaySeconds);
+        })
+        .catch(err => {
+          btn.disabled = false; btn.textContent = 'เริ่มทำข้อสอบ';
+          showToast('เชื่อมต่อเซิร์ฟเวอร์ไม่ได้: ' + (err.message || err), 'error');
+        });
+    }
+
+    function beginActiveExamSession(sessionId, awaySeconds) {
+      student.sessionId = sessionId;
+      student.inExam = true; student.isLocked = false; student.isFinished = false;
+      student.hasEnteredFullscreen = false; student.activeReasons.clear();
+      student.awayStartedAt = null; student.violationCount = 0; student.totalAwayAccumSec = 0;
+      student.dualWarnLogged = false; student.previewOtp = '';
+      if (student.room) student.room.awaySeconds = Number(awaySeconds) || student.room.awaySeconds;
+      student.awayRemainingSec = student.room.awaySeconds;
+      student.examEndAt = Date.now() + (student.room.examMinutes * 60 * 1000);
+
+      document.getElementById('examBarTitle').textContent = student.room.title;
+      document.getElementById('examBarStudent').textContent = `${student.id} | ${student.name} (${student.klass}) • จอ: ${student.sessionId}`;
+      document.getElementById('awayTimeText').textContent = student.awayRemainingSec;
+      document.getElementById('mainTimerPill').classList.remove('warn', 'danger');
+      document.getElementById('awayTimerPill').classList.remove('warn', 'danger');
+
+      const iframe = document.getElementById('examIframe');
+      iframe.style.visibility = 'visible'; iframe.src = student.room.embedUrl;
+
+      const isExtended = Boolean(window.screen && window.screen.isExtended === true);
+      document.getElementById('examDualWarnBar').classList.toggle('hidden', !(student.room.antiDualMonitor && isExtended));
+      if (student.room.antiDualMonitor && isExtended && !student.dualWarnLogged) {
+        student.dualWarnLogged = true;
+        sendStudentLog('DUAL_MONITOR', 0, 'ตรวจพบการเชื่อมต่อหลายหน้าจอตอนเริ่มสอบ');
+      }
+
+      showView('examView');
+      requestFullscreenSafe();
+      cleanupStudentTimers();
+      updateMainTimerDisplay();
+      student.mainTimerId = setInterval(updateMainTimerDisplay, 500);
+      student.awayTickId = setInterval(updateAwayCountdown, 250);
+    }
+
+    function cleanupStudentTimers() {
+      ['mainTimerId','awayTickId','unlockPollId'].forEach(k => { if (student[k]) { clearInterval(student[k]); student[k] = null; } });
+      ['mouseLeaveTimer','blurCheckTimer'].forEach(k => { if (student[k]) { clearTimeout(student[k]); student[k] = null; } });
+      student.unlockPollInFlight = false;
+    }
+
+    function updateMainTimerDisplay() {
+      if (!student.inExam || student.isFinished) return;
+      const remSec = Math.max(0, Math.ceil((student.examEndAt - Date.now()) / 1000));
+      document.getElementById('examTimeText').textContent = formatMMSS(remSec);
+      const pill = document.getElementById('mainTimerPill');
+      pill.classList.toggle('danger', remSec <= 60);
+      pill.classList.toggle('warn', remSec > 60 && remSec <= 300);
+      if (remSec <= 0) finalizeExam('TIME_UP');
+    }
+
+    const isReasonDeductible = reason => reason !== 'EXIT_FULLSCREEN' || Boolean(student.room && student.room.strictFullscreen);
+    const shouldDeductNow = () => Array.from(student.activeReasons).some(isReasonDeductible);
+
+    function triggerViolation(reason, detailMsg) {
+      if (!student.inExam || student.isFinished || student.isLocked) return;
+      const isNew = !student.activeReasons.has(reason);
+      student.activeReasons.add(reason);
+      if (isNew) { student.violationCount++; sendStudentLog(reason, 0, detailMsg); }
+      if (shouldDeductNow() && student.awayStartedAt === null) student.awayStartedAt = Date.now();
+      renderSecurityOverlay();
+    }
+
+    function updateAwayCountdown() {
+      if (!student.inExam || student.isFinished || student.isLocked || student.awayStartedAt === null) return;
+      const elapsed = Math.floor((Date.now() - student.awayStartedAt) / 1000);
+      const rem = Math.max(0, student.awayRemainingSec - elapsed);
+      document.getElementById('awayTimeText').textContent = rem;
+      document.getElementById('secCountdownText').textContent = rem;
+      const pill = document.getElementById('awayTimerPill');
+      pill.classList.toggle('danger', rem <= 5);
+      pill.classList.toggle('warn', rem > 5 && rem <= 10);
+      if (rem <= 0) lockoutStudent();
+    }
+
+    function renderSecurityOverlay() {
+      const overlay = document.getElementById('securityOverlay');
+      if (!student.activeReasons.size && !student.isLocked) { overlay.classList.add('hidden'); return; }
+      overlay.classList.remove('hidden');
+
+      const secCountdownWrap = document.getElementById('secCountdownWrap');
+      const secResumeBtn = document.getElementById('secResumeBtn');
+      const secLockedPanel = document.getElementById('secLockedPanel');
+
+      if (student.isLocked) {
+        document.getElementById('secIcon').textContent = '🚫';
+        document.getElementById('secTitle').textContent = 'หมดเวลาออกนอกหน้าจอสอบ';
+        document.getElementById('secReason').textContent = 'แจ้งรหัสหน้าจอนี้ให้ครูผู้คุมสอบเพื่อปลดล็อก';
+        document.getElementById('secSessionId').textContent = student.sessionId || '-';
+        document.getElementById('secDefaultAwayLabel').textContent = student.room ? student.room.awaySeconds : '-';
+        document.getElementById('secPreviewUnlockBtn').classList.toggle('hidden', !student.isPreview);
+        secCountdownWrap.classList.add('hidden');
+        secResumeBtn.classList.add('hidden');
+        secLockedPanel.classList.remove('hidden');
+        return;
+      }
+
+      const msgs = [];
+      if (student.activeReasons.has('TAB_SWITCH')) msgs.push('พบการสลับแท็บ ย่อหน้าต่าง หรือเปิดโปรแกรมอื่น');
+      if (student.activeReasons.has('EXIT_FULLSCREEN')) msgs.push('ออกจากโหมดเต็มจอ (Full Screen)');
+      if (student.activeReasons.has('MOUSE_LEAVE')) msgs.push('เลื่อนเมาส์ออกนอกขอบหน้าต่างเกิน 1.5 วินาที');
+
+      document.getElementById('secIcon').textContent = '⚠️';
+      document.getElementById('secTitle').textContent = 'ตรวจพบการออกนอกหน้าจอสอบ';
+      document.getElementById('secReason').textContent = msgs.join(' • ');
+      secResumeBtn.classList.remove('hidden');
+      secLockedPanel.classList.add('hidden');
+
+      if (shouldDeductNow()) {
+        secCountdownWrap.classList.remove('hidden');
+        const elapsed = student.awayStartedAt !== null ? Math.floor((Date.now() - student.awayStartedAt) / 1000) : 0;
+        document.getElementById('secCountdownText').textContent = Math.max(0, student.awayRemainingSec - elapsed);
+        document.getElementById('secCountdownHint').textContent = 'วินาทีที่เหลือก่อนถูกระงับสิทธิ์การสอบ';
+      } else {
+        secCountdownWrap.classList.add('hidden');
+      }
+    }
+
+    function resumeFromOverlay() {
+      if (!student.inExam || student.isFinished || student.isLocked) return;
+      if (document.hidden) return showToast('กรุณากลับเข้าสู่แท็บหน้าสอบก่อน', 'error');
+
+      if (student.awayStartedAt !== null) {
+        const elapsed = Math.max(0, Math.floor((Date.now() - student.awayStartedAt) / 1000));
+        student.awayRemainingSec = Math.max(0, student.awayRemainingSec - elapsed);
+        student.totalAwayAccumSec += elapsed;
+        student.awayStartedAt = null;
+        document.getElementById('awayTimeText').textContent = student.awayRemainingSec;
+        if (student.awayRemainingSec <= 0) { lockoutStudent(); return; }
+        sendStudentLog('VIOLATION_RETURN', elapsed, 'กลับเข้าสู่หน้าทำข้อสอบ');
+      }
+
+      const needFs = student.activeReasons.has('EXIT_FULLSCREEN');
+      student.activeReasons.clear();
+      const pill = document.getElementById('awayTimerPill');
+      pill.classList.toggle('danger', student.awayRemainingSec <= 5);
+      pill.classList.toggle('warn', student.awayRemainingSec > 5 && student.awayRemainingSec <= 10);
+      renderSecurityOverlay();
+      if (needFs) requestFullscreenSafe();
+    }
+
+    function lockoutStudent() {
+      if (!student.inExam || student.isFinished || student.isLocked) return;
+      if (student.awayStartedAt !== null) student.totalAwayAccumSec += Math.max(0, Math.floor((Date.now() - student.awayStartedAt) / 1000));
+      student.isLocked = true; student.awayRemainingSec = 0; student.awayStartedAt = null;
+      document.getElementById('awayTimeText').textContent = '0';
+      document.getElementById('awayTimerPill').classList.add('danger');
+      document.getElementById('awayTimerPill').classList.remove('warn');
+      document.getElementById('examIframe').style.visibility = 'hidden';
+      document.getElementById('secOtpInput').value = '';
+      document.getElementById('secOtpError').textContent = '';
+      document.getElementById('secRetryLockBtn').classList.add('hidden');
+      renderSecurityOverlay();
+
+      if (student.isPreview) {
+        student.previewOtp = String(100000 + Math.floor(Math.random() * 900000));
+        document.getElementById('secPollStatus').textContent =
+          '[โหมดทดสอบ] รหัส OTP จำลองใช้ครั้งเดียวคือ ' + student.previewOtp + ' หรือกดปุ่มจำลองครูกดปลดล็อกด้านล่าง';
+        return;
+      }
+
+      sendLockRequestToServer();
+    }
+
+    function sendLockRequestToServer() {
+      document.getElementById('secPollStatus').textContent = 'กำลังส่งคำขอปลดล็อกไปยังหน้าจอครู...';
+      document.getElementById('secRetryLockBtn').classList.add('hidden');
+      callApi(
+        'requestSessionLock',
+        student.sessionId,
+        student.room ? student.room.id : '',
+        { studentId: student.id, studentName: student.name, studentClass: student.klass },
+        student.totalAwayAccumSec
+      )
+        .then(res => {
+          if (!res || !res.ok) {
+            document.getElementById('secPollStatus').textContent = 'ส่งคำขอไม่สำเร็จ: ' + ((res && res.error) || 'โปรดลองอีกครั้ง');
+            document.getElementById('secRetryLockBtn').classList.remove('hidden');
+            return;
+          }
+          student.sessionId = res.sessionId || student.sessionId;
+          document.getElementById('secSessionId').textContent = student.sessionId;
+          document.getElementById('secPollStatus').textContent =
+            'แจ้งเตือนไปที่หน้าจอครูแล้ว — กำลังรอครูปลดล็อก (ตรวจสอบอัตโนมัติทุก 4 วินาที)';
+          startUnlockPolling();
+        })
+        .catch(() => {
+          document.getElementById('secPollStatus').textContent = 'เครือข่ายขัดข้อง ไม่สามารถส่งคำขอไปยังหน้าจอครูได้';
+          document.getElementById('secRetryLockBtn').classList.remove('hidden');
+        });
+    }
+
+    function startUnlockPolling() {
+      if (student.unlockPollId) clearInterval(student.unlockPollId);
+      student.unlockPollId = setInterval(() => pollUnlockStatus(false), 4000);
+    }
+
+    function pollUnlockStatus(manual) {
+      if (!student.isLocked || student.isFinished) return;
+      if (student.isPreview) {
+        if (manual) showToast('อยู่ในโหมดทดสอบ ใช้ปุ่มจำลองด้านล่างหรือกรอก ' + student.previewOtp, '');
+        return;
+      }
+      if (student.unlockPollInFlight) return;
+      student.unlockPollInFlight = true;
+      if (manual) document.getElementById('secPollStatus').textContent = 'กำลังตรวจสอบสถานะจากครู...';
+      callApi('checkSessionStatus', student.sessionId, student.room ? student.room.id : '')
+        .then(res => {
+          student.unlockPollInFlight = false;
+          if (res && res.ok && res.unlocked) {
+            applyUnlockReset(res.awaySeconds, 'ครูปลดล็อกทางไกลแล้ว');
+          } else if (manual) {
+            document.getElementById('secPollStatus').textContent = 'ยังรอครูปลดล็อกอยู่ (ตรวจสอบอัตโนมัติทุก 4 วินาที)';
+            showToast('ยังไม่ได้รับการปลดล็อกจากครู', '');
+          }
+        })
+        .catch(() => {
+          student.unlockPollInFlight = false;
+          if (manual) showToast('เชื่อมต่อเซิร์ฟเวอร์ไม่ได้', 'error');
+        });
+    }
+
+    function handleOtpUnlockSubmit(e) {
+      e.preventDefault();
+      const code = document.getElementById('secOtpInput').value.replace(/\s+/g, '');
+      const errEl = document.getElementById('secOtpError');
+      errEl.textContent = '';
+
+      if (!/^\d{6}$/.test(code)) {
+        errEl.textContent = 'กรุณากรอกรหัสใช้ครั้งเดียวเป็นตัวเลข 6 หลัก';
+        return;
+      }
+
+      if (student.isPreview) {
+        if (!student.previewOtp || code !== student.previewOtp) {
+          errEl.textContent = 'รหัส OTP จำลองไม่ถูกต้อง หรือถูกใช้งานไปแล้ว';
+          return;
+        }
+        student.previewOtp = '';
+        applyUnlockReset(student.room ? student.room.awaySeconds : 20, 'ปลดล็อกโหมดทดสอบด้วย OTP สำเร็จ');
+        return;
+      }
+
+      const btn = document.getElementById('secOtpSubmitBtn');
+      btn.disabled = true; btn.textContent = 'กำลังตรวจสอบ...';
+      callApi('verifyOneTimeUnlockCode', student.sessionId, student.room ? student.room.id : '', code)
+        .then(res => {
+          btn.disabled = false; btn.textContent = 'ปลดล็อกด้วยรหัสใช้ครั้งเดียว';
+          if (!res || !res.ok) { errEl.textContent = (res && res.error) || 'รหัสไม่ถูกต้อง'; return; }
+          applyUnlockReset(res.awaySeconds, 'ปลดล็อกด้วยรหัสใช้ครั้งเดียวแล้ว');
+        })
+        .catch(err => {
+          btn.disabled = false; btn.textContent = 'ปลดล็อกด้วยรหัสใช้ครั้งเดียว';
+          errEl.textContent = 'เชื่อมต่อเซิร์ฟเวอร์ไม่ได้: ' + (err.message || err);
+        });
+    }
+
+    function simulatePreviewRemoteUnlock() {
+      student.previewOtp = '';
+      applyUnlockReset(student.room ? student.room.awaySeconds : 20, 'จำลองครูกดปลดล็อกทางไกลแล้ว');
+    }
+
+    function applyUnlockReset(resetSec, prefixMsg) {
+      if (student.unlockPollId) { clearInterval(student.unlockPollId); student.unlockPollId = null; }
+      student.unlockPollInFlight = false;
+
+      const sec = Math.max(1, Number(resetSec) || (student.room ? student.room.awaySeconds : 20));
+      if (student.room) student.room.awaySeconds = sec;
+      student.awayRemainingSec = sec; student.isLocked = false;
+      student.awayStartedAt = null; student.activeReasons.clear();
+      document.getElementById('awayTimeText').textContent = sec;
+      document.getElementById('awayTimerPill').classList.remove('warn', 'danger');
+      document.getElementById('examIframe').style.visibility = 'visible';
+      document.getElementById('secOtpInput').value = '';
+      document.getElementById('secOtpError').textContent = '';
+
+      renderSecurityOverlay();
+      requestFullscreenSafe();
+      showToast((prefixMsg || 'ปลดล็อกแล้ว') + ' (คืนเวลา ' + sec + ' วิ)', 'success');
+    }
+
+    /* ===== Finish & Listeners ===== */
+    const openFinishConfirmModal = () => openModal('finishConfirmModal');
+    const confirmFinishExam = () => { closeModal('finishConfirmModal'); finalizeExam('FINISH_EXAM'); };
+
+    function finalizeExam(eventType) {
+      if (student.isFinished) return;
+      student.isFinished = true; student.inExam = false;
+      cleanupStudentTimers(); exitFullscreenSafe();
+      document.getElementById('securityOverlay').classList.add('hidden');
+      document.getElementById('examIframe').src = 'about:blank';
+
+      const isTimeUp = eventType === 'TIME_UP';
+      sendStudentLog(eventType, student.totalAwayAccumSec, isTimeUp ? 'หมดเวลาทำข้อสอบ ระบบปิดหน้าสอบอัตโนมัติ' : 'นักเรียนกดยืนยันเสร็จสิ้นการสอบ');
+      document.getElementById('finishSubText').textContent = isTimeUp ? 'หมดเวลาทำข้อสอบแล้ว ระบบบันทึกประวัติเรียบร้อย' : 'ระบบบันทึกประวัติการเข้าสอบเรียบร้อยแล้ว';
+      document.getElementById('finishSummaryBox').innerHTML = `
+        <div style="display:flex;flex-direction:column;gap:6px;font-size:13px;">
+          <div><strong>ห้องสอบ:</strong> ${escapeHtml(student.room ? student.room.title : '-')}</div>
+          <div><strong>ผู้เข้าสอบ:</strong> ${escapeHtml(student.id)} — ${escapeHtml(student.name)} (${escapeHtml(student.klass)})</div>
+          <div><strong>จำนวนครั้งที่แจ้งเตือน:</strong> ${student.violationCount} ครั้ง</div>
+          <div><strong>เวลาออกนอกเว็บสะสมที่ใช้ไป:</strong> ${student.totalAwayAccumSec} วินาที</div>
+          <div><strong>เวลาออกนอกเว็บคงเหลือ:</strong> ${Math.max(0, Math.round(student.awayRemainingSec))} วินาที</div>
+        </div>`;
+      showView('finishView');
+    }
+
+    function setupGlobalExamListeners() {
+      document.addEventListener('visibilitychange', () => {
+        if (student.inExam && !student.isFinished && !student.isLocked && document.hidden) {
+          triggerViolation('TAB_SWITCH', 'สลับแท็บหรือย่อหน้าต่างเบราว์เซอร์');
+        }
+      });
+
+      window.addEventListener('blur', () => {
+        if (!student.inExam || student.isFinished || student.isLocked) return;
+        if (student.blurCheckTimer) clearTimeout(student.blurCheckTimer);
+        student.blurCheckTimer = setTimeout(() => {
+          if (!student.inExam || student.isFinished || student.isLocked) return;
+          if (document.activeElement && document.activeElement.tagName === 'IFRAME') return;
+          if (!document.hasFocus()) triggerViolation('TAB_SWITCH', 'คลิกสลับไปหน้าต่างหรือโปรแกรมอื่น');
+        }, 150);
+      });
+
+      const onFsChange = () => {
+        if (getFullscreenElement()) { student.hasEnteredFullscreen = true; return; }
+        if (student.inExam && !student.isFinished && !student.isLocked && student.hasEnteredFullscreen) {
+          triggerViolation('EXIT_FULLSCREEN', 'กดออกจากโหมดเต็มจอ (Full Screen)');
+        }
+      };
+      document.addEventListener('fullscreenchange', onFsChange);
+      document.addEventListener('webkitfullscreenchange', onFsChange);
+
+      document.addEventListener('mouseleave', e => {
+        if (!student.inExam || student.isFinished || student.isLocked || !student.room || !student.room.antiDualMonitor) return;
+        if (e.clientY <= 0 || e.clientX <= 0 || e.clientX >= window.innerWidth || e.clientY >= window.innerHeight) {
+          if (student.mouseLeaveTimer) clearTimeout(student.mouseLeaveTimer);
+          student.mouseLeaveTimer = setTimeout(() => {
+            if (student.inExam && !student.isFinished && !student.isLocked) {
+              triggerViolation('MOUSE_LEAVE', 'เลื่อนเมาส์ออกนอกขอบหน้าต่างเกิน 1.5 วินาที');
+            }
+          }, 1500);
+        }
+      });
+
+      document.addEventListener('mouseenter', () => {
+        if (student.mouseLeaveTimer) { clearTimeout(student.mouseLeaveTimer); student.mouseLeaveTimer = null; }
+      });
+
+      if (window.screen && typeof window.screen.addEventListener === 'function') {
+        window.screen.addEventListener('change', () => {
+          if (!student.inExam || student.isFinished || student.isLocked || !student.room || !student.room.antiDualMonitor) return;
+          const isExtended = Boolean(window.screen.isExtended === true);
+          document.getElementById('examDualWarnBar').classList.toggle('hidden', !isExtended);
+          if (isExtended && !student.dualWarnLogged) {
+            student.dualWarnLogged = true;
+            sendStudentLog('DUAL_MONITOR', 0, 'ตรวจพบการต่อหน้าจอที่ 2 ระหว่างทำข้อสอบ');
+          }
+        });
+      }
+    }
+  </script>
+</body>
+</html>
