@@ -219,6 +219,8 @@
     .timer-pill.danger { background: #B91C1C; color: #FEE2E2; }
     .exam-bar-right { display: flex; align-items: center; gap: 8px; }
     #examDualWarnBar { background: #FEF3C7; color: #92400E; text-align: center; padding: 5px 12px; font-size: 12px; font-weight: 600; border-bottom: 1px solid #FDE68A; flex-shrink: 0; }
+    #examNoFsWarnBar { background: #EEF2FF; color: #3730A3; text-align: center; padding: 5px 12px; font-size: 12px; font-weight: 600; border-bottom: 1px solid #C7D2FE; flex-shrink: 0; }
+    #mouseLeaveGraceBar { background: #DC2626; color: #FFFFFF; text-align: center; padding: 6px 12px; font-size: 12.5px; font-weight: 700; flex-shrink: 0; }
     #examIframe { flex: 1; width: 100%; border: 0; background: #F8FAFC; }
 
     .security-overlay { position: fixed; inset: 0; background: rgba(15,23,42,.95); backdrop-filter: blur(16px); z-index: 1500; display: flex; align-items: center; justify-content: center; padding: 20px; color: #fff; text-align: center; }
@@ -372,6 +374,7 @@
 
       <div id="lobbyFormArea">
         <div class="badges" id="lobbyBadges" style="margin-bottom:8px;"></div>
+        <div id="lobbyBrowserWarn" class="alert-banner hidden" style="margin-top:10px;margin-bottom:8px;"></div>
         <div id="lobbyDualAlert" class="alert-banner hidden" style="margin-top:10px;margin-bottom:8px;">
           <span>⚠️ ตรวจพบการเชื่อมต่อหลายหน้าจอ (Dual Monitor) กรุณาถอดจอที่ 2 ก่อนเริ่มสอบ</span>
         </div>
@@ -407,12 +410,14 @@
         <div class="timer-pill" id="awayTimerPill" title="เวลาออกนอกเว็บสะสมที่เหลือ"><span>ออกนอกเว็บ: <span id="awayTimeText">0</span> วิ</span></div>
       </div>
       <div class="exam-bar-right">
-        <button type="button" class="btn btn-secondary btn-sm" onclick="requestFullscreenSafe()" style="background:rgba(255,255,255,.12);color:#fff;border-color:rgba(255,255,255,.2);">เต็มจอ</button>
+        <button type="button" id="examFsBtn" class="btn btn-secondary btn-sm" onclick="requestFullscreenSafe()" style="background:rgba(255,255,255,.12);color:#fff;border-color:rgba(255,255,255,.2);">เต็มจอ</button>
         <button type="button" id="previewExitTopBtn" class="btn btn-amber btn-sm hidden" onclick="exitPreviewMode()">เลิกทดสอบ</button>
         <button type="button" class="btn btn-emerald btn-sm" onclick="openFinishConfirmModal()">เสร็จสิ้น / ส่งข้อสอบ</button>
       </div>
     </div>
     <div id="examDualWarnBar" class="hidden">⚠️ ตรวจพบการต่อ 2 หน้าจอ ระบบกำลังติดตามการเลื่อนเมาส์ออกนอกขอบหน้าต่าง</div>
+    <div id="examNoFsWarnBar" class="hidden">ℹ️ อุปกรณ์นี้ไม่รองรับโหมดเต็มจอ ระบบจะตรวจจับการสลับแท็บและออกจากหน้าต่างตามปกติ</div>
+    <div id="mouseLeaveGraceBar" class="hidden">⚠️ ตรวจพบเมาส์ออกนอกขอบหน้าจอ — กรุณาดึงเมาส์กลับ</div>
     <iframe id="examIframe" allowfullscreen referrerpolicy="no-referrer-when-downgrade" src="about:blank"></iframe>
   </div>
 
@@ -442,6 +447,20 @@
 
       <button type="button" id="secResumeBtn" class="btn btn-primary" style="width:100%;padding:12px;margin-top:12px;" onclick="resumeFromOverlay()">กลับเข้าสู่หน้าทำข้อสอบ</button>
 
+      <!-- Fullscreen Gate Panel (เปิดตอนเข้าห้องสอบแต่ยังไม่เต็มจอ) -->
+      <div id="secFsGatePanel" class="hidden" style="margin-top:16px;">
+        <p id="secFsGateHint" style="font-size:12.5px;color:#CBD5E1;line-height:1.5;margin-bottom:12px;">
+          กดปุ่มด้านล่างเพื่อเข้าสู่โหมดเต็มจอและเริ่มทำข้อสอบ (ยังไม่เริ่มหักเวลาออกนอกเว็บ)
+        </p>
+        <button type="button" id="secFsGateBtn" class="btn btn-primary" style="width:100%;padding:12px;" onclick="enterFullscreenFromGate()">
+          แตะที่นี่เพื่อเปิดโหมดเต็มจอ
+        </button>
+        <button type="button" id="secFsBypassBtn" class="btn btn-secondary btn-sm hidden" style="width:100%;margin-top:10px;background:#334155;color:#F8FAFC;border-color:#475569;" onclick="bypassFullscreenGate()">
+          ดำเนินการต่อ (อุปกรณ์นี้ไม่รองรับโหมดเต็มจอ)
+        </button>
+      </div>
+
+      <!-- Locked Panel -->
       <div id="secLockedPanel" class="locked-panel hidden">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
           <span style="font-size:12px;color:#CBD5E1;">รหัสหน้าจอนี้:</span>
@@ -503,8 +522,8 @@
         </div>
         <div class="toggle-card">
           <div>
-            <div class="toggle-card-title">ป้องกันคอม 2 จอ (นับเวลาเมื่อเมาส์ออกนอกหน้าจอ)</div>
-            <div class="toggle-card-desc">เปิด: แจ้งเตือนเมื่อต่อ 2 จอ และเริ่มหักเวลาหากเมาส์หลุดขอบเกิน 1.5 วิ</div>
+            <div class="toggle-card-title">ป้องกันคอม 2 จอ (จับเมาส์เฉพาะเมื่อต่อหลายจอจริง)</div>
+            <div class="toggle-card-desc">เครื่องจอเดียวจะไม่นับเวลาเมื่อเลื่อนเมาส์แตะขอบบน/ขอบจอ หากต่อ 2 จอจริง (แนะนำ Chrome/Edge) จะขึ้นแถบเตือน 3–4 วิ ก่อนเริ่มหักเวลา</div>
           </div>
           <label class="switch"><input type="checkbox" id="rmAntiDual"><span class="slider"></span></label>
         </div>
@@ -584,11 +603,11 @@
     <div class="modal-box">
       <div class="modal-header"><h3 class="modal-title">คู่มือการใช้งาน ExamGuard</h3><button type="button" class="modal-close" onclick="closeModal('guideModal')">✕</button></div>
       <div style="font-size:13px;color:var(--text-secondary);display:flex;flex-direction:column;gap:10px;line-height:1.6;">
-        <div><strong>1. โครงสร้าง GitHub Pages + Apps Script API:</strong> หน้าเว็บอยู่บน GitHub Pages จึงไม่มีแถบเตือน Google และตรวจจับ Full Screen / สลับแท็บ / เมาส์หลุดจอได้แม่นยำขึ้น</div>
+        <div><strong>1. โครงสร้าง GitHub Pages + Apps Script API:</strong> หน้าเว็บอยู่บน GitHub Pages จึงไม่มีแถบเตือน Google และตรวจจับ Full Screen / สลับแท็บ / 2 จอได้แม่นยำขึ้น</div>
         <div><strong>2. รหัสเข้าระบบครูแยกจากรหัสปลดล็อก:</strong> รหัส PIN ครูใช้เข้าหน้าแดชบอร์ดนี้เท่านั้น นักเรียนไม่สามารถนำไปปลดล็อกหน้าจอได้</div>
-        <div><strong>3. การปลดล็อกเมื่อนักเรียนหมดเวลาออกนอกจอ:</strong> กดปุ่ม <strong>"รอปลดล็อก"</strong> ด้านบนขวา จากนั้นกด <strong>"ปลดล็อกเครื่องนี้"</strong> เพื่อปลดจากหน้าครูทันที หรือบอก <strong>รหัสใช้ครั้งเดียว 6 หลัก (OTP)</strong> เฉพาะเครื่องนั้น</div>
-        <div><strong>4. การลบห้องและคืนค่าสถิติ:</strong> เมื่อลบห้องสอบ ระบบจะล้าง Log และ Session ของห้องนั้นและคืนค่าเป็น 0</div>
-        <div><strong>5. ลืมรหัสเข้าระบบครู หรือเปลี่ยน Deployment ใหม่:</strong> แก้ PIN ใน Google Sheets → แท็บ <code>Config</code> → แถว <code>TEACHER_PIN</code>; หากสร้าง Deployment ใหม่ให้นำลิงก์ <code>/exec</code> มาอัปเดตที่ตัวแปร <code>GAS_API_URL</code> ใน <code>index.html</code></div>
+        <div><strong>3. การปลดล็อกเมื่อนักเรียนหมดเวลาออกนอกจอ:</strong> กดปุ่ม <strong>"รอปลดล็อก"</strong> ด้านบนขวา จากนั้นกด <strong>"ปลดล็อกเครื่องนี้"</strong> หรือบอก <strong>รหัสใช้ครั้งเดียว 6 หลัก (OTP)</strong> เฉพาะเครื่องนั้น</div>
+        <div><strong>4. ข้อแนะนำเรื่องโหมดเต็มจอและ 2 จอ:</strong> แนะนำให้นักเรียนเปิดลิงก์ด้วย <strong>Chrome หรือ Edge</strong> (หลีกเลี่ยงการเปิดผ่านในแอป LINE/Facebook) บน iPhone ระบบของ Apple ไม่รองรับ Full Screen หน้าเว็บ แต่ยังจับการสลับแท็บตามปกติ</div>
+        <div><strong>5. ลืมรหัสเข้าระบบครู:</strong> แก้ PIN ใน Google Sheets → แท็บ <code>Config</code> → แถว <code>TEACHER_PIN</code></div>
       </div>
       <div class="modal-footer" style="margin-top:16px;"><button type="button" class="btn btn-primary" onclick="closeModal('guideModal')">เข้าใจแล้ว</button></div>
     </div>
@@ -649,9 +668,10 @@
   </div>
 
   <script>
-    /* ==================== CONFIG (แก้ไขแค่บรรทัดนี้) ==================== */
+    /* ==================== CONFIG (คัดลอกลิงก์ /exec เดิมของคุณมาใส่ตรงนี้) ==================== */
        const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbzFX5fQsvOJRObJC3L5N9YtWX1cbtg8URp-PJRkzcGzUxpzQFCfa8sjTiY3AGMOof6L/exec';
-    /* =================================================================== */
+
+    /* ===================================================================================== */
 
     const urlParams = new URLSearchParams(window.location.search);
     const INITIAL_EXAM_ID = (urlParams.get('exam') || '').trim();
@@ -694,10 +714,12 @@
     const student = {
       inExam: false, isPreview: false, room: null, sessionId: '', previewOtp: '',
       id: '', name: '', klass: '', examEndAt: 0, awayRemainingSec: 20, awayStartedAt: null,
-      activeReasons: new Set(), hasEnteredFullscreen: false, isLocked: false, isFinished: false,
-      violationCount: 0, totalAwayAccumSec: 0,
-      mainTimerId: null, awayTickId: null, mouseLeaveTimer: null, blurCheckTimer: null,
-      unlockPollId: null, unlockPollInFlight: false, dualWarnLogged: false
+      activeReasons: new Set(), hasEnteredFullscreen: false, needsFullscreenGate: false,
+      fsUnsupported: false, fsAttemptedCount: 0, fsGraceUntil: 0, fsGateDelayTimer: null,
+      isLocked: false, isFinished: false, violationCount: 0, totalAwayAccumSec: 0,
+      mainTimerId: null, awayTickId: null,
+      mouseLeaveTimer: null, mouseLeaveCountdownId: null, mouseLeaveDeadline: 0,
+      blurCheckTimer: null, unlockPollId: null, unlockPollInFlight: false, dualWarnLogged: false
     };
 
     const EVENT_LABELS = {
@@ -720,6 +742,39 @@
     const showView = id => ['loginView','dashboardView','lobbyView','examView','finishView'].forEach(v => document.getElementById(v).classList.toggle('hidden', v !== id));
     const formatMMSS = sec => { const s = Math.max(0, Math.floor(sec)); return String(Math.floor(s/60)).padStart(2,'0') + ':' + String(s%60).padStart(2,'0'); };
     const getFullscreenElement = () => document.fullscreenElement || document.webkitFullscreenElement || null;
+
+    function isTouchDevice() {
+      if (!window.matchMedia) return false;
+      return window.matchMedia('(pointer: coarse)').matches && !window.matchMedia('(any-pointer: fine)').matches;
+    }
+
+    function isInAppBrowser() {
+      return /\b(Line|FBAN|FBAV|Instagram|MicroMessenger|wv)\b/i.test(navigator.userAgent || '');
+    }
+
+    function isFullscreenApiSupported() {
+      const docEl = document.documentElement;
+      const hasMethod = Boolean(docEl.requestFullscreen || docEl.webkitRequestFullscreen);
+      if (!hasMethod) return false;
+      if (typeof document.fullscreenEnabled === 'boolean' && !document.fullscreenEnabled) return false;
+      if (typeof document.webkitFullscreenEnabled === 'boolean' && !document.webkitFullscreenEnabled) return false;
+      return true;
+    }
+
+    function getMonitorState() {
+      if (window.screen && typeof window.screen.isExtended === 'boolean') {
+        return window.screen.isExtended ? 'MULTI' : 'SINGLE';
+      }
+      if (window.screen) {
+        const offMain =
+          window.screenX < -20 ||
+          window.screenY < -20 ||
+          window.screenX >= window.screen.availWidth ||
+          (window.screenX + window.outerWidth) > (window.screen.availWidth + 30);
+        if (offMain) return 'MULTI';
+      }
+      return 'UNKNOWN';
+    }
 
     function showLoading(show, text) {
       if (text) document.getElementById('loadingText').textContent = text;
@@ -766,14 +821,54 @@
       return state.webAppUrl + (state.webAppUrl.includes('?') ? '&' : '?') + 'exam=' + encodeURIComponent(roomId);
     }
 
-    function requestFullscreenSafe() {
-      const fn = document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen;
-      if (!fn) return;
+    function requestFullscreenSafe(onResult) {
+      const docEl = document.documentElement;
+      if (getFullscreenElement()) {
+        student.hasEnteredFullscreen = true;
+        student.fsGraceUntil = Date.now() + 2000;
+        if (typeof onResult === 'function') onResult(true);
+        return;
+      }
+      const fn = docEl.requestFullscreen || docEl.webkitRequestFullscreen;
+      if (!fn || !isFullscreenApiSupported()) {
+        student.fsUnsupported = true;
+        if (typeof onResult === 'function') onResult(false);
+        return;
+      }
       try {
-        const res = fn.call(document.documentElement);
-        if (res && typeof res.then === 'function') res.then(() => { student.hasEnteredFullscreen = true; }).catch(() => {});
-        else student.hasEnteredFullscreen = true;
-      } catch (e) {}
+        let res;
+        if (fn === docEl.requestFullscreen) {
+          try {
+            res = fn.call(docEl, { navigationUI: 'hide' });
+          } catch (optErr) {
+            res = fn.call(docEl);
+          }
+        } else {
+          res = fn.call(docEl);
+        }
+
+        if (res && typeof res.then === 'function') {
+          res.then(() => {
+            student.hasEnteredFullscreen = true;
+            student.fsGraceUntil = Date.now() + 2000;
+            student.fsUnsupported = false;
+            if (typeof onResult === 'function') onResult(true);
+          }).catch(() => {
+            if (typeof onResult === 'function') onResult(false);
+          });
+        } else {
+          setTimeout(() => {
+            const ok = Boolean(getFullscreenElement());
+            if (ok) {
+              student.hasEnteredFullscreen = true;
+              student.fsGraceUntil = Date.now() + 2000;
+            }
+            if (typeof onResult === 'function') onResult(ok);
+          }, 220);
+        }
+      } catch (e) {
+        if (typeof onResult === 'function') onResult(false);
+      }
     }
 
     function exitFullscreenSafe() {
@@ -1379,8 +1474,11 @@
     function exitPreviewMode() {
       cleanupStudentTimers(); exitFullscreenSafe();
       student.inExam = false; student.isPreview = false; student.sessionId = ''; student.previewOtp = '';
+      student.needsFullscreenGate = false; student.fsUnsupported = false;
       document.getElementById('examIframe').src = 'about:blank';
+      document.getElementById('examIframe').style.visibility = 'visible';
       document.getElementById('securityOverlay').classList.add('hidden');
+      document.getElementById('examNoFsWarnBar').classList.add('hidden');
       showView('dashboardView');
     }
 
@@ -1433,6 +1531,17 @@
         <span class="badge">⏱ ${room.examMinutes} นาที</span>
         <span class="badge">🛡 ออกนอกเว็บได้ ${room.awaySeconds} วิ</span>`;
 
+      const browserWarn = document.getElementById('lobbyBrowserWarn');
+      if (isInAppBrowser()) {
+        browserWarn.textContent = '⚠️ คุณกำลังเปิดลิงก์ผ่านแอป (เช่น LINE/Facebook) แนะนำให้คัดลอกลิงก์ไปเปิดใน Chrome หรือ Safari เพื่อให้โหมดเต็มจอทำงานได้สมบูรณ์';
+        browserWarn.classList.remove('hidden');
+      } else if (!isFullscreenApiSupported()) {
+        browserWarn.textContent = 'ℹ️ อุปกรณ์นี้ไม่รองรับโหมดเต็มจอบนหน้าเว็บ (เช่น iPhone) แต่ระบบยังตรวจจับการสลับแท็บและการออกจากหน้าต่างตามปกติ';
+        browserWarn.classList.remove('hidden');
+      } else {
+        browserWarn.classList.add('hidden');
+      }
+
       const rules = [
         `เวลาทำข้อสอบทั้งหมด ${room.examMinutes} นาที เมื่อหมดเวลาหน้าสอบจะปิดอัตโนมัติ`,
         `ห้ามสลับแท็บ, ย่อหน้าต่าง, หรือกด Alt+Tab (เวลาออกนอกเว็บสะสมรวม ${room.awaySeconds} วินาที)`,
@@ -1440,9 +1549,9 @@
         'หากหมดเวลาออกนอกเว็บ ครูสามารถกดปลดล็อกทางไกลให้ได้ทันที หรือให้รหัส OTP 6 หลักแบบใช้ครั้งเดียวเฉพาะหน้าจอนี้',
         'เมื่อทำเสร็จใน Google Form ต้องกดปุ่ม "ส่ง" (Submit) ในฟอร์มก่อนกดปุ่มเสร็จสิ้น'
       ];
-      if (room.antiDualMonitor) rules.push('เปิดโหมดป้องกันคอม 2 จอ: เลื่อนเมาส์ออกนอกขอบหน้าต่างเกิน 1.5 วิจะเริ่มหักเวลา');
+      if (room.antiDualMonitor) rules.push('เปิดโหมดป้องกันคอม 2 จอ: ตรวจจับการเลื่อนเมาส์ออกนอกขอบเฉพาะเครื่องที่ต่อ 2 จอจริงเท่านั้น (มีแถบเตือน 3–4 วิ ก่อนเริ่มหักเวลา)');
       document.getElementById('lobbyRulesList').innerHTML = rules.map(r => `<li>${escapeHtml(r)}</li>`).join('');
-      document.getElementById('lobbyDualAlert').classList.toggle('hidden', !(room.antiDualMonitor && window.screen && window.screen.isExtended === true));
+      document.getElementById('lobbyDualAlert').classList.toggle('hidden', !(room.antiDualMonitor && getMonitorState() === 'MULTI'));
 
       if (student.isPreview) {
         document.getElementById('stuId').value = 'TEST01';
@@ -1471,6 +1580,9 @@
       student.klass = document.getElementById('stuClass').value.trim();
       student.name = document.getElementById('stuName').value.trim();
 
+      // สำคัญ: เรียกเปิด Full Screen ทันทีในจังหวะกดปุ่ม (ก่อน fetch) เพื่อไม่ให้เบราว์เซอร์ตัดสิทธิ์ User Gesture
+      requestFullscreenSafe();
+
       if (student.isPreview) {
         beginActiveExamSession('SSTEST01', student.room.awaySeconds);
         return;
@@ -1484,11 +1596,15 @@
       })
         .then(res => {
           btn.disabled = false; btn.textContent = 'เริ่มทำข้อสอบ';
-          if (!res || !res.ok) return showToast((res && res.error) || 'เริ่มห้องสอบไม่สำเร็จ', 'error');
+          if (!res || !res.ok) {
+            exitFullscreenSafe();
+            return showToast((res && res.error) || 'เริ่มห้องสอบไม่สำเร็จ', 'error');
+          }
           beginActiveExamSession(res.sessionId, res.awaySeconds);
         })
         .catch(err => {
           btn.disabled = false; btn.textContent = 'เริ่มทำข้อสอบ';
+          exitFullscreenSafe();
           showToast('เชื่อมต่อเซิร์ฟเวอร์ไม่ได้: ' + (err.message || err), 'error');
         });
     }
@@ -1496,9 +1612,15 @@
     function beginActiveExamSession(sessionId, awaySeconds) {
       student.sessionId = sessionId;
       student.inExam = true; student.isLocked = false; student.isFinished = false;
-      student.hasEnteredFullscreen = false; student.activeReasons.clear();
+      student.activeReasons.clear();
       student.awayStartedAt = null; student.violationCount = 0; student.totalAwayAccumSec = 0;
       student.dualWarnLogged = false; student.previewOtp = '';
+      student.fsAttemptedCount = 0;
+      student.fsUnsupported = !isFullscreenApiSupported();
+      student.hasEnteredFullscreen = Boolean(getFullscreenElement());
+      student.fsGraceUntil = Date.now() + 2000;
+      student.needsFullscreenGate = false;
+
       if (student.room) student.room.awaySeconds = Number(awaySeconds) || student.room.awaySeconds;
       student.awayRemainingSec = student.room.awaySeconds;
       student.examEndAt = Date.now() + (student.room.examMinutes * 60 * 1000);
@@ -1509,27 +1631,123 @@
       document.getElementById('mainTimerPill').classList.remove('warn', 'danger');
       document.getElementById('awayTimerPill').classList.remove('warn', 'danger');
 
-      const iframe = document.getElementById('examIframe');
-      iframe.style.visibility = 'visible'; iframe.src = student.room.embedUrl;
+      const fsBtn = document.getElementById('examFsBtn');
+      const noFsBar = document.getElementById('examNoFsWarnBar');
+      fsBtn.classList.toggle('hidden', student.fsUnsupported);
+      noFsBar.classList.toggle('hidden', !student.fsUnsupported);
 
-      const isExtended = Boolean(window.screen && window.screen.isExtended === true);
-      document.getElementById('examDualWarnBar').classList.toggle('hidden', !(student.room.antiDualMonitor && isExtended));
-      if (student.room.antiDualMonitor && isExtended && !student.dualWarnLogged) {
+      const iframe = document.getElementById('examIframe');
+      iframe.src = student.room.embedUrl;
+
+      const isMulti = getMonitorState() === 'MULTI';
+      document.getElementById('examDualWarnBar').classList.toggle('hidden', !(student.room.antiDualMonitor && isMulti));
+      if (student.room.antiDualMonitor && isMulti && !student.dualWarnLogged) {
         student.dualWarnLogged = true;
         sendStudentLog('DUAL_MONITOR', 0, 'ตรวจพบการเชื่อมต่อหลายหน้าจอตอนเริ่มสอบ');
       }
 
       showView('examView');
-      requestFullscreenSafe();
       cleanupStudentTimers();
       updateMainTimerDisplay();
       student.mainTimerId = setInterval(updateMainTimerDisplay, 500);
       student.awayTickId = setInterval(updateAwayCountdown, 250);
+
+      // หากเครื่องรองรับ Full Screen แต่ยังไม่ได้เปิด ให้แสดงหน้ากดเข้าเต็มจอ (รอ 350ms ในโหมดทดสอบให้ animation เสร็จ)
+      const checkFsGate = () => {
+        if (!student.inExam || student.isFinished || student.isLocked) return;
+        const nowFs = Boolean(getFullscreenElement());
+        if (nowFs) {
+          student.hasEnteredFullscreen = true;
+          student.needsFullscreenGate = false;
+          iframe.style.visibility = 'visible';
+          renderSecurityOverlay();
+        } else if (!student.fsUnsupported) {
+          student.needsFullscreenGate = true;
+          iframe.style.visibility = 'hidden';
+          document.getElementById('secFsGateHint').textContent =
+            'กดปุ่มด้านล่างเพื่อเข้าสู่โหมดเต็มจอและเริ่มทำข้อสอบ (ยังไม่เริ่มหักเวลาออกนอกเว็บ)';
+          document.getElementById('secFsBypassBtn').classList.add('hidden');
+          renderSecurityOverlay();
+        } else {
+          iframe.style.visibility = 'visible';
+          renderSecurityOverlay();
+        }
+      };
+
+      if (student.hasEnteredFullscreen || student.fsUnsupported) {
+        iframe.style.visibility = 'visible';
+        renderSecurityOverlay();
+      } else if (student.isPreview) {
+        iframe.style.visibility = 'hidden';
+        student.fsGateDelayTimer = setTimeout(checkFsGate, 350);
+      } else {
+        checkFsGate();
+      }
+    }
+
+    function enterFullscreenFromGate() {
+      student.fsAttemptedCount = (student.fsAttemptedCount || 0) + 1;
+      requestFullscreenSafe(ok => {
+        if (ok) {
+          student.needsFullscreenGate = false;
+          student.fsUnsupported = false;
+          student.hasEnteredFullscreen = true;
+          student.fsGraceUntil = Date.now() + 2000;
+          document.getElementById('examIframe').style.visibility = 'visible';
+          document.getElementById('examFsBtn').classList.remove('hidden');
+          document.getElementById('examNoFsWarnBar').classList.add('hidden');
+          renderSecurityOverlay();
+          showToast('เปิดโหมดเต็มจอเรียบร้อยแล้ว', 'success');
+        } else {
+          student.fsUnsupported = true;
+          document.getElementById('secFsGateHint').textContent =
+            'เบราว์เซอร์หรืออุปกรณ์นี้ไม่อนุญาตให้เปิดโหมดเต็มจอ (เช่น iPhone/iOS หรือเบราว์เซอร์ในแอป) สามารถกดดำเนินการต่อด้านล่างได้';
+          document.getElementById('secFsBypassBtn').classList.remove('hidden');
+        }
+      });
+    }
+
+    function bypassFullscreenGate() {
+      student.needsFullscreenGate = false;
+      student.fsUnsupported = true;
+      document.getElementById('examIframe').style.visibility = 'visible';
+      document.getElementById('examFsBtn').classList.add('hidden');
+      document.getElementById('examNoFsWarnBar').classList.remove('hidden');
+      renderSecurityOverlay();
+    }
+
+    function startMouseLeaveGrace(graceSec, edgeText) {
+      if (student.mouseLeaveTimer) return;
+      student.mouseLeaveDeadline = Date.now() + (graceSec * 1000);
+      const bar = document.getElementById('mouseLeaveGraceBar');
+      const updateBar = () => {
+        const remMs = Math.max(0, student.mouseLeaveDeadline - Date.now());
+        const remSec = Math.ceil(remMs / 1000);
+        bar.textContent = `⚠️ ตรวจพบเมาส์ออกนอก${edgeText} (ต่อ 2 จอ) — กรุณาดึงเมาส์กลับภายใน ${remSec} วิ ก่อนเริ่มหักเวลา`;
+      };
+      bar.classList.remove('hidden');
+      updateBar();
+      student.mouseLeaveCountdownId = setInterval(updateBar, 250);
+      student.mouseLeaveTimer = setTimeout(() => {
+        cancelMouseLeaveGrace();
+        if (student.inExam && !student.isFinished && !student.isLocked && !student.needsFullscreenGate && student.activeReasons.size === 0) {
+          triggerViolation('MOUSE_LEAVE', `เลื่อนเมาส์ออกนอก${edgeText} (โหมด 2 จอ) เกิน ${graceSec} วินาที`);
+        }
+      }, graceSec * 1000);
+    }
+
+    function cancelMouseLeaveGrace() {
+      if (student.mouseLeaveTimer) { clearTimeout(student.mouseLeaveTimer); student.mouseLeaveTimer = null; }
+      if (student.mouseLeaveCountdownId) { clearInterval(student.mouseLeaveCountdownId); student.mouseLeaveCountdownId = null; }
+      student.mouseLeaveDeadline = 0;
+      const bar = document.getElementById('mouseLeaveGraceBar');
+      if (bar) bar.classList.add('hidden');
     }
 
     function cleanupStudentTimers() {
+      cancelMouseLeaveGrace();
       ['mainTimerId','awayTickId','unlockPollId'].forEach(k => { if (student[k]) { clearInterval(student[k]); student[k] = null; } });
-      ['mouseLeaveTimer','blurCheckTimer'].forEach(k => { if (student[k]) { clearTimeout(student[k]); student[k] = null; } });
+      ['blurCheckTimer','fsGateDelayTimer'].forEach(k => { if (student[k]) { clearTimeout(student[k]); student[k] = null; } });
       student.unlockPollInFlight = false;
     }
 
@@ -1547,7 +1765,8 @@
     const shouldDeductNow = () => Array.from(student.activeReasons).some(isReasonDeductible);
 
     function triggerViolation(reason, detailMsg) {
-      if (!student.inExam || student.isFinished || student.isLocked) return;
+      if (!student.inExam || student.isFinished || student.isLocked || student.needsFullscreenGate) return;
+      cancelMouseLeaveGrace();
       const isNew = !student.activeReasons.has(reason);
       student.activeReasons.add(reason);
       if (isNew) { student.violationCount++; sendStudentLog(reason, 0, detailMsg); }
@@ -1556,7 +1775,7 @@
     }
 
     function updateAwayCountdown() {
-      if (!student.inExam || student.isFinished || student.isLocked || student.awayStartedAt === null) return;
+      if (!student.inExam || student.isFinished || student.isLocked || student.needsFullscreenGate || student.awayStartedAt === null) return;
       const elapsed = Math.floor((Date.now() - student.awayStartedAt) / 1000);
       const rem = Math.max(0, student.awayRemainingSec - elapsed);
       document.getElementById('awayTimeText').textContent = rem;
@@ -1569,12 +1788,21 @@
 
     function renderSecurityOverlay() {
       const overlay = document.getElementById('securityOverlay');
-      if (!student.activeReasons.size && !student.isLocked) { overlay.classList.add('hidden'); return; }
-      overlay.classList.remove('hidden');
-
       const secCountdownWrap = document.getElementById('secCountdownWrap');
       const secResumeBtn = document.getElementById('secResumeBtn');
+      const secFsGatePanel = document.getElementById('secFsGatePanel');
       const secLockedPanel = document.getElementById('secLockedPanel');
+
+      if (!student.isLocked && !student.activeReasons.size && !student.needsFullscreenGate) {
+        overlay.classList.add('hidden');
+        return;
+      }
+
+      overlay.classList.remove('hidden');
+      secCountdownWrap.classList.add('hidden');
+      secResumeBtn.classList.add('hidden');
+      secFsGatePanel.classList.add('hidden');
+      secLockedPanel.classList.add('hidden');
 
       if (student.isLocked) {
         document.getElementById('secIcon').textContent = '🚫';
@@ -1583,30 +1811,35 @@
         document.getElementById('secSessionId').textContent = student.sessionId || '-';
         document.getElementById('secDefaultAwayLabel').textContent = student.room ? student.room.awaySeconds : '-';
         document.getElementById('secPreviewUnlockBtn').classList.toggle('hidden', !student.isPreview);
-        secCountdownWrap.classList.add('hidden');
-        secResumeBtn.classList.add('hidden');
         secLockedPanel.classList.remove('hidden');
         return;
       }
 
-      const msgs = [];
-      if (student.activeReasons.has('TAB_SWITCH')) msgs.push('พบการสลับแท็บ ย่อหน้าต่าง หรือเปิดโปรแกรมอื่น');
-      if (student.activeReasons.has('EXIT_FULLSCREEN')) msgs.push('ออกจากโหมดเต็มจอ (Full Screen)');
-      if (student.activeReasons.has('MOUSE_LEAVE')) msgs.push('เลื่อนเมาส์ออกนอกขอบหน้าต่างเกิน 1.5 วินาที');
+      if (student.activeReasons.size > 0) {
+        const msgs = [];
+        if (student.activeReasons.has('TAB_SWITCH')) msgs.push('พบการสลับแท็บ ย่อหน้าต่าง หรือเปิดโปรแกรมอื่น');
+        if (student.activeReasons.has('EXIT_FULLSCREEN')) msgs.push('ออกจากโหมดเต็มจอ (Full Screen)');
+        if (student.activeReasons.has('MOUSE_LEAVE')) msgs.push('เลื่อนเมาส์ออกนอกขอบหน้าจอ (ต่อ 2 จอ)');
 
-      document.getElementById('secIcon').textContent = '⚠️';
-      document.getElementById('secTitle').textContent = 'ตรวจพบการออกนอกหน้าจอสอบ';
-      document.getElementById('secReason').textContent = msgs.join(' • ');
-      secResumeBtn.classList.remove('hidden');
-      secLockedPanel.classList.add('hidden');
+        document.getElementById('secIcon').textContent = '⚠️';
+        document.getElementById('secTitle').textContent = 'ตรวจพบการออกนอกหน้าจอสอบ';
+        document.getElementById('secReason').textContent = msgs.join(' • ');
+        secResumeBtn.classList.remove('hidden');
 
-      if (shouldDeductNow()) {
-        secCountdownWrap.classList.remove('hidden');
-        const elapsed = student.awayStartedAt !== null ? Math.floor((Date.now() - student.awayStartedAt) / 1000) : 0;
-        document.getElementById('secCountdownText').textContent = Math.max(0, student.awayRemainingSec - elapsed);
-        document.getElementById('secCountdownHint').textContent = 'วินาทีที่เหลือก่อนถูกระงับสิทธิ์การสอบ';
-      } else {
-        secCountdownWrap.classList.add('hidden');
+        if (shouldDeductNow()) {
+          secCountdownWrap.classList.remove('hidden');
+          const elapsed = student.awayStartedAt !== null ? Math.floor((Date.now() - student.awayStartedAt) / 1000) : 0;
+          document.getElementById('secCountdownText').textContent = Math.max(0, student.awayRemainingSec - elapsed);
+          document.getElementById('secCountdownHint').textContent = 'วินาทีที่เหลือก่อนถูกระงับสิทธิ์การสอบ';
+        }
+        return;
+      }
+
+      if (student.needsFullscreenGate) {
+        document.getElementById('secIcon').textContent = '⛶';
+        document.getElementById('secTitle').textContent = 'พร้อมเข้าสู่โหมดเต็มจอ';
+        document.getElementById('secReason').textContent = 'เพื่อความถูกต้องในการคุมสอบ กรุณาเปิดโหมดเต็มจอก่อนทำข้อสอบ';
+        secFsGatePanel.classList.remove('hidden');
       }
     }
 
@@ -1626,15 +1859,23 @@
 
       const needFs = student.activeReasons.has('EXIT_FULLSCREEN');
       student.activeReasons.clear();
+      student.fsGraceUntil = Date.now() + 2000;
       const pill = document.getElementById('awayTimerPill');
       pill.classList.toggle('danger', student.awayRemainingSec <= 5);
       pill.classList.toggle('warn', student.awayRemainingSec > 5 && student.awayRemainingSec <= 10);
       renderSecurityOverlay();
-      if (needFs) requestFullscreenSafe();
+      if (needFs) {
+        requestFullscreenSafe(ok => {
+          if (!ok && isFullscreenApiSupported()) {
+            showToast('กรุณากดปุ่ม "เต็มจอ" มุมบนขวาอีกครั้ง', 'error');
+          }
+        });
+      }
     }
 
     function lockoutStudent() {
       if (!student.inExam || student.isFinished || student.isLocked) return;
+      cancelMouseLeaveGrace();
       if (student.awayStartedAt !== null) student.totalAwayAccumSec += Math.max(0, Math.floor((Date.now() - student.awayStartedAt) / 1000));
       student.isLocked = true; student.awayRemainingSec = 0; student.awayStartedAt = null;
       document.getElementById('awayTimeText').textContent = '0';
@@ -1762,6 +2003,7 @@
       if (student.room) student.room.awaySeconds = sec;
       student.awayRemainingSec = sec; student.isLocked = false;
       student.awayStartedAt = null; student.activeReasons.clear();
+      student.fsGraceUntil = Date.now() + 2000;
       document.getElementById('awayTimeText').textContent = sec;
       document.getElementById('awayTimerPill').classList.remove('warn', 'danger');
       document.getElementById('examIframe').style.visibility = 'visible';
@@ -1779,10 +2021,12 @@
 
     function finalizeExam(eventType) {
       if (student.isFinished) return;
-      student.isFinished = true; student.inExam = false;
+      student.isFinished = true; student.inExam = false; student.needsFullscreenGate = false;
       cleanupStudentTimers(); exitFullscreenSafe();
       document.getElementById('securityOverlay').classList.add('hidden');
+      document.getElementById('examNoFsWarnBar').classList.add('hidden');
       document.getElementById('examIframe').src = 'about:blank';
+      document.getElementById('examIframe').style.visibility = 'visible';
 
       const isTimeUp = eventType === 'TIME_UP';
       sendStudentLog(eventType, student.totalAwayAccumSec, isTimeUp ? 'หมดเวลาทำข้อสอบ ระบบปิดหน้าสอบอัตโนมัติ' : 'นักเรียนกดยืนยันเสร็จสิ้นการสอบ');
@@ -1800,52 +2044,89 @@
 
     function setupGlobalExamListeners() {
       document.addEventListener('visibilitychange', () => {
-        if (student.inExam && !student.isFinished && !student.isLocked && document.hidden) {
+        if (student.inExam && !student.isFinished && !student.isLocked && !student.needsFullscreenGate && document.hidden) {
           triggerViolation('TAB_SWITCH', 'สลับแท็บหรือย่อหน้าต่างเบราว์เซอร์');
         }
       });
 
       window.addEventListener('blur', () => {
-        if (!student.inExam || student.isFinished || student.isLocked) return;
+        if (!student.inExam || student.isFinished || student.isLocked || student.needsFullscreenGate) return;
         if (student.blurCheckTimer) clearTimeout(student.blurCheckTimer);
         student.blurCheckTimer = setTimeout(() => {
-          if (!student.inExam || student.isFinished || student.isLocked) return;
-          if (document.activeElement && document.activeElement.tagName === 'IFRAME') return;
+          if (!student.inExam || student.isFinished || student.isLocked || student.needsFullscreenGate) return;
+          if (document.activeElement && document.activeElement.tagName === 'IFRAME') {
+            cancelMouseLeaveGrace();
+            return;
+          }
+          if (Date.now() < student.fsGraceUntil) return;
           if (!document.hasFocus()) triggerViolation('TAB_SWITCH', 'คลิกสลับไปหน้าต่างหรือโปรแกรมอื่น');
-        }, 150);
+        }, 200);
       });
 
       const onFsChange = () => {
-        if (getFullscreenElement()) { student.hasEnteredFullscreen = true; return; }
-        if (student.inExam && !student.isFinished && !student.isLocked && student.hasEnteredFullscreen) {
+        if (getFullscreenElement()) {
+          student.hasEnteredFullscreen = true;
+          student.fsGraceUntil = Date.now() + 2000;
+          if (student.needsFullscreenGate) {
+            student.needsFullscreenGate = false;
+            document.getElementById('examIframe').style.visibility = 'visible';
+            renderSecurityOverlay();
+          }
+          return;
+        }
+        if (student.inExam && !student.isFinished && !student.isLocked && !student.needsFullscreenGate && student.hasEnteredFullscreen) {
           triggerViolation('EXIT_FULLSCREEN', 'กดออกจากโหมดเต็มจอ (Full Screen)');
         }
       };
       document.addEventListener('fullscreenchange', onFsChange);
       document.addEventListener('webkitfullscreenchange', onFsChange);
 
-      document.addEventListener('mouseleave', e => {
-        if (!student.inExam || student.isFinished || student.isLocked || !student.room || !student.room.antiDualMonitor) return;
-        if (e.clientY <= 0 || e.clientX <= 0 || e.clientX >= window.innerWidth || e.clientY >= window.innerHeight) {
-          if (student.mouseLeaveTimer) clearTimeout(student.mouseLeaveTimer);
-          student.mouseLeaveTimer = setTimeout(() => {
-            if (student.inExam && !student.isFinished && !student.isLocked) {
-              triggerViolation('MOUSE_LEAVE', 'เลื่อนเมาส์ออกนอกขอบหน้าต่างเกิน 1.5 วินาที');
-            }
-          }, 1500);
+      const onFsError = () => {
+        if (student.needsFullscreenGate) {
+          student.fsUnsupported = true;
+          document.getElementById('secFsGateHint').textContent =
+            'เบราว์เซอร์หรืออุปกรณ์นี้ไม่อนุญาตให้เปิดโหมดเต็มจอ สามารถกดดำเนินการต่อด้านล่างได้';
+          document.getElementById('secFsBypassBtn').classList.remove('hidden');
         }
+      };
+      document.addEventListener('fullscreenerror', onFsError);
+      document.addEventListener('webkitfullscreenerror', onFsError);
+
+      document.addEventListener('mouseleave', e => {
+        if (!student.inExam || student.isFinished || student.isLocked || student.needsFullscreenGate) return;
+        if (!student.room || !student.room.antiDualMonitor) return;
+        if (document.hidden || student.activeReasons.size > 0) return;
+        if (Date.now() < student.fsGraceUntil) return;
+        if (isTouchDevice()) return;
+        if (e.relatedTarget !== null) return;
+        if (getMonitorState() !== 'MULTI') return;
+
+        const isTopEdge = e.clientY <= 0;
+        const isOtherEdge = e.clientX <= 0 || e.clientX >= window.innerWidth || e.clientY >= window.innerHeight;
+        if (!isTopEdge && !isOtherEdge) return;
+
+        const graceSec = isTopEdge ? 4 : 3;
+        const edgeText = isTopEdge ? 'ขอบด้านบน' : 'ขอบหน้าจอ';
+        startMouseLeaveGrace(graceSec, edgeText);
       });
 
-      document.addEventListener('mouseenter', () => {
-        if (student.mouseLeaveTimer) { clearTimeout(student.mouseLeaveTimer); student.mouseLeaveTimer = null; }
+      ['mouseenter','pointerenter','mousemove','pointermove','mousedown','wheel','keydown','touchstart'].forEach(evt => {
+        document.addEventListener(evt, () => {
+          if (student.mouseLeaveTimer) cancelMouseLeaveGrace();
+        }, { passive: true });
+      });
+
+      window.addEventListener('focus', () => {
+        if (student.mouseLeaveTimer) cancelMouseLeaveGrace();
       });
 
       if (window.screen && typeof window.screen.addEventListener === 'function') {
         window.screen.addEventListener('change', () => {
           if (!student.inExam || student.isFinished || student.isLocked || !student.room || !student.room.antiDualMonitor) return;
-          const isExtended = Boolean(window.screen.isExtended === true);
-          document.getElementById('examDualWarnBar').classList.toggle('hidden', !isExtended);
-          if (isExtended && !student.dualWarnLogged) {
+          const isMulti = getMonitorState() === 'MULTI';
+          document.getElementById('examDualWarnBar').classList.toggle('hidden', !isMulti);
+          if (!isMulti) cancelMouseLeaveGrace();
+          if (isMulti && !student.dualWarnLogged) {
             student.dualWarnLogged = true;
             sendStudentLog('DUAL_MONITOR', 0, 'ตรวจพบการต่อหน้าจอที่ 2 ระหว่างทำข้อสอบ');
           }
